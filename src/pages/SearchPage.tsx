@@ -158,9 +158,10 @@ export default function SearchPage() {
   };
 
   return (
-    <div className="page narrow">
+    <div className="page narrow search-page">
       <header className="page-head">
         <h1>검색</h1>
+        <small className="muted only-desktop">Ctrl+K로 어디서든 열 수 있어요</small>
       </header>
       <label className="search-box big">
         <Icon name="search" size={18} />
@@ -177,7 +178,7 @@ export default function SearchPage() {
           </button>
         )}
       </label>
-      <div className="seg wrap search-tabs" role="tablist">
+      <div className="seg search-tabs" role="tablist">
         {KINDS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={kind === id} className={kind === id ? 'on' : ''} onClick={() => setKind(id)}>
             {label} {k.length >= 2 && counts[id] > 0 && <b className="muted">{counts[id]}</b>}
@@ -186,7 +187,7 @@ export default function SearchPage() {
       </div>
 
       {k.length < 2 ? (
-        <p className="muted">두 글자 이상 입력하세요. 내가 볼 수 있는 대화방·업무·일정 안에서만 찾아요.</p>
+        <p className="muted search-help">두 글자 이상 입력하세요. 내가 볼 수 있는 대화방·업무·일정 안에서만 찾아요.</p>
       ) : busy && !hits ? (
         <Spinner />
       ) : counts.all === 0 && !busy ? (
@@ -264,7 +265,7 @@ export default function SearchPage() {
                       {m.body ? <Mark text={plainText(m.body)} k={k} /> : null}
                       {m.file_name && (
                         <small className="muted block">
-                          📎 <Mark text={m.file_name} k={k} />
+                          <Icon name="clip" size={12} /> <Mark text={m.file_name} k={k} />
                         </small>
                       )}
                     </span>

@@ -122,7 +122,7 @@ function AwayBanner({ roomId }: { roomId: string }) {
   if (!a || !other) return null;
   return (
     <p className="away-banner">
-      {a.icon} {displayName(other)}님은 지금 <b>{a.label}</b>
+      <Icon name={a.icon} size={15} /> {displayName(other)}님은 지금 <b>{a.label}</b>
       {a.period && ` (${a.period})`}
       {a.kind === 'brief' ? ' 중이에요. 답이 조금 늦을 수 있어요.' : ' 중이에요. 메시지를 남겨 두면 돌아와서 확인해요.'}
       {other.away_note && <small className="block muted">메모: {other.away_note}</small>}

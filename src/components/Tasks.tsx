@@ -295,13 +295,13 @@ export function TaskForm({
                 <option key={p.id} value={p.id}>
                   {displayName(p)}
                   {p.department ? ` (${p.department})` : ''}
-                  {awayOf(p) ? ` · ${awayOf(p)!.icon} ${awayOf(p)!.label}${awayOf(p)!.period ? ' ' + awayOf(p)!.period : ''}` : ''}
+                  {awayOf(p) ? ` · ${awayOf(p)!.label}${awayOf(p)!.period ? ' ' + awayOf(p)!.period : ''}` : ''}
                 </option>
               ))}
           </select>
           {assignee && awayOf(person(assignee)) && (
             <small className="hint-text">
-              {awayOf(person(assignee))!.icon} {displayName(person(assignee))}님은 지금 {awayOf(person(assignee))!.text}
+              {displayName(person(assignee))}님은 지금 {awayOf(person(assignee))!.text}
             </small>
           )}
         </label>

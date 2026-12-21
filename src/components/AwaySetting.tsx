@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
 import type { AwayKind, Profile } from '../types';
+import { Icon } from '../ui';
 import { AWAY_ICON, AWAY_LABEL, awayOf, awayPeriod, awayUpcoming, seoulDate } from '../util';
 
 const PERIOD_KINDS: AwayKind[] = ['vacation', 'trip', 'out', 'training', 'remote', 'sick'];
@@ -52,8 +53,8 @@ export default function AwaySetting() {
   return (
     <div className="away-setting">
       <div className="away-now">
-        <span className="away-emoji" aria-hidden="true">
-          {now ? now.icon : upcoming ? '🗓️' : '🟢'}
+        <span className={'away-ico' + (now ? ' k-' + now.kind : upcoming ? ' upcoming' : ' working')} aria-hidden="true">
+          {now ? <Icon name={now.icon} size={18} /> : upcoming ? <Icon name="calendar" size={18} /> : <span className="work-dot" />}
         </span>
         <span className="grow min0">
           <strong>{now ? now.text : '근무 중'}</strong>
@@ -69,10 +70,10 @@ export default function AwaySetting() {
       </div>
       <div className="row wrap">
         <button type="button" className={'chip' + (me.away_kind === 'brief' ? ' on' : '')} disabled={busy} onClick={brief}>
-          {AWAY_ICON.brief} {me.away_kind === 'brief' ? '자리로 돌아오기' : '잠시 자리 비움'}
+          <Icon name={AWAY_ICON.brief} size={15} /> {me.away_kind === 'brief' ? '자리로 돌아오기' : '잠시 자리 비움'}
         </button>
         <button type="button" className={'chip' + (open ? ' on' : '')} onClick={() => setOpen(!open)}>
-          🗓️ 휴가·출장 등 기간 등록
+          <Icon name="calendar" size={15} /> 휴가·출장 등 기간 등록
         </button>
       </div>
       {open && (
@@ -80,7 +81,7 @@ export default function AwaySetting() {
           <div className="away-kinds" role="radiogroup" aria-label="종류">
             {PERIOD_KINDS.map((k) => (
               <button key={k} type="button" role="radio" aria-checked={kind === k} className={'chip' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>
-                {AWAY_ICON[k]} {AWAY_LABEL[k]}
+                <Icon name={AWAY_ICON[k]} size={15} /> {AWAY_LABEL[k]}
               </button>
             ))}
           </div>

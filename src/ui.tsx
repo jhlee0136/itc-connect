@@ -37,6 +37,13 @@ const PATHS: Record<string, string> = {
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   board: 'M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v13h-4z',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
+  // 부재 상태
+  coffee: 'M5 9h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 11h1.5a2.5 2.5 0 010 5H16M8 3v3M12 3v3',
+  sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  plane: 'M21 15.5L13 11V5.5a1.5 1.5 0 00-3 0V11l-8 4.5V17l8-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-4l8 2z',
+  book: 'M4 19V5a2 2 0 012-2h13v15H6a2 2 0 00-2 2 2 2 0 002 2h13',
+  home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
+  medical: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 8v8M8 12h8',
 };
 
 export function Icon({ name, size = 20, className }: { name: keyof typeof PATHS | string; size?: number; className?: string }) {
@@ -85,9 +92,11 @@ export function Avatar({
   return (
     <span className="avatar-wrap" style={{ width: size, height: size }} title={`${name} · ${away.text}`}>
       {face}
-      <span className="away-dot" style={{ fontSize: Math.max(10, Math.round(size * 0.36)) }} aria-label={away.label}>
-        {away.icon}
-      </span>
+      <span
+        className={'away-dot k-' + away.kind}
+        style={{ width: Math.max(9, Math.round(size * 0.3)), height: Math.max(9, Math.round(size * 0.3)) }}
+        aria-label={away.label}
+      />
     </span>
   );
 }
@@ -98,7 +107,7 @@ export function AwayTag({ p }: { p: Partial<Pick<Profile, 'away_kind' | 'away_fr
   if (!a) return null;
   return (
     <small className={'away-tag k-' + a.kind} title={a.text}>
-      {a.icon} {a.label}
+      <Icon name={a.icon} size={12} /> {a.label}
       {a.period && ` ${a.period}`}
     </small>
   );

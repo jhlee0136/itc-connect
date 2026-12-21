@@ -2489,20 +2489,32 @@ small {
 /* ── 부재·휴가 ── */
 .avatar-wrap { position: relative; display: inline-block; flex: none; }
 .avatar-wrap > .avatar { width: 100% !important; height: 100% !important; }
-.away-dot { position: absolute; right: -3px; bottom: -3px; line-height: 1; background: #fff; border-radius: 50%; padding: 1px; box-shadow: 0 0 0 1px var(--line, #e3e6ea); }
-.away-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 7px; border-radius: 99px; background: #fff4e0; color: #9a5b00; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+/* 사진 오른쪽 아래 상태 점: 부재(주황), 잠시 자리 비움(회색) */
+.away-dot { position: absolute; right: -1px; bottom: -1px; border-radius: 50%; background: #e0a02f; box-shadow: 0 0 0 2px var(--bg, #fff); }
+.away-dot.k-brief { background: #9aa3ae; }
+.away-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 7px; border-radius: 99px; background: #fbf3e4; color: #8a5a10; font-size: 11.5px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
 .away-tag.k-brief { background: #eef1f5; color: #55606e; }
-.away-banner { margin: 0 12px 6px; padding: 8px 12px; border-radius: 10px; background: #fff4e0; color: #6b4300; font-size: 13px; }
+.away-banner { display: block; margin: 0 12px 6px; padding: 8px 12px; border-radius: 10px; background: #fbf3e4; color: #6b4a10; font-size: 13px; }
+.away-banner svg { vertical-align: -2px; }
 .away-setting { display: flex; flex-direction: column; gap: 10px; }
 .away-now { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-2, #f4f5f7); }
-.away-emoji { font-size: 22px; }
+.away-ico { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fbf3e4; color: #b07818; }
+.away-ico.k-brief { background: #eceff3; color: #5d6773; }
+.away-ico.upcoming { background: var(--brand-soft, #e8eff8); color: var(--brand); }
+.away-ico.working { background: #e6f3ea; }
+.work-dot { width: 10px; height: 10px; border-radius: 50%; background: #3f8f4f; }
+.away-setting .chip svg { vertical-align: -2px; }
 .away-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line, #e3e6ea); border-radius: 12px; }
 .away-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ── 통합 검색 ── */
-.search-box.big { height: 48px; font-size: 16px; margin-bottom: 10px; }
+.rail-sep { width: 32px; height: 1px; margin: 6px 0; background: var(--line); }
+.search-page > * { width: 100%; }
+.search-box.big { height: 48px; font-size: 16px; margin-bottom: 10px; box-sizing: border-box; }
 .search-box.big input { font-size: 16px; }
-.search-tabs { margin-bottom: 14px; flex-wrap: wrap; }
+.seg.search-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 16px; box-sizing: border-box; }
+.seg.search-tabs button { justify-content: center; white-space: nowrap; }
+.search-help { margin: 4px 2px; }
 .search-sec { margin-bottom: 18px; }
 .search-sec .sub-h { display: flex; align-items: center; gap: 6px; }
 .search-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -2512,3 +2524,7 @@ small {
 .search-hit > svg { flex: none; color: var(--text-3, #9aa0a8); }
 .search-hit mark { background: #ffe58a; color: inherit; border-radius: 2px; padding: 0 1px; }
 .room-icon.sm { width: 32px; height: 32px; font-size: 15px; flex: none; }
+@media (max-width: 760px) {
+  .only-desktop { display: none; }
+  .seg.search-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

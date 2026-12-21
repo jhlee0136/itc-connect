@@ -139,14 +139,15 @@ export const AWAY_LABEL: Record<AwayKind, string> = {
   remote: '재택',
   sick: '병가',
 };
+/** 부재 종류별 선 아이콘 이름 (ui.tsx Icon) */
 export const AWAY_ICON: Record<AwayKind, string> = {
-  brief: '☕',
-  vacation: '🌴',
-  out: '🚗',
-  trip: '✈️',
-  training: '📚',
-  remote: '🏠',
-  sick: '🤒',
+  brief: 'coffee',
+  vacation: 'sun',
+  out: 'pin',
+  trip: 'plane',
+  training: 'book',
+  remote: 'home',
+  sick: 'medical',
 };
 
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;

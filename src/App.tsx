@@ -186,10 +186,6 @@ function Shell() {
     <div className={'shell' + (inRoom ? ' in-room' : '')}>
       <nav className="rail" aria-label="메뉴">
         <img src="icon-192.png" alt="ITC CONNECT" className="rail-logo" width={36} height={36} />
-        <a href="#/search" className={'rail-item' + (top === 'search' ? ' on' : '')} aria-label="검색 (Ctrl+K)" title="검색 (Ctrl+K)">
-          <Icon name="search" size={22} />
-          <span>검색</span>
-        </a>
         {NAV.map((n) => (
           <a key={n.icon} href={'#/' + n.path} className={'rail-item' + (n.match.includes(top) ? ' on' : '')} aria-label={n.label}>
             <Icon name={n.icon} size={22} />
@@ -197,6 +193,11 @@ function Shell() {
             {badge(n.icon) > 0 && <b className="dot-count">{badge(n.icon) > 99 ? '99+' : badge(n.icon)}</b>}
           </a>
         ))}
+        <span className="rail-sep" aria-hidden="true" />
+        <a href="#/search" className={'rail-item' + (top === 'search' ? ' on' : '')} aria-label="검색 (Ctrl+K)" title="검색 (Ctrl+K)">
+          <Icon name="search" size={22} />
+          <span>검색</span>
+        </a>
         <span className="grow" />
         {me.role === 'admin' && (
           <a href="#/admin" className={'rail-item' + (top === 'admin' ? ' on' : '')} aria-label="관리">
