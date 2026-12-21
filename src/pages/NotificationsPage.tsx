@@ -74,12 +74,11 @@ export default function NotificationsPage() {
     <div className="page narrow">
       <header className="page-head">
         <h1>알림</h1>
-        <button type="button" className="ghost sm" onClick={readAll} disabled={!list?.some((n) => !n.read_at)}>
-          모두 읽음
-        </button>
       </header>
       <PushSetting compact />
-      <div className="seg" role="tablist">
+      {/* 탭과 '모두 읽음'을 한 줄에 — 같은 폭 안에서 양끝 정렬 */}
+      <div className="noti-bar">
+      <div className="seg noti-tabs" role="tablist">
         {(
           [
             ['all', '전체'],
@@ -93,8 +92,18 @@ export default function NotificationsPage() {
           </button>
         ))}
       </div>
+        <button type="button" className="ghost sm" onClick={readAll} disabled={!list?.some((n) => !n.read_at)}>
+          <Icon name="check" size={15} /> 모두 읽음
+        </button>
+      </div>
       {!list && <Spinner />}
-      {list && shown.length === 0 && <Empty icon="bell" title="알림이 없어요" />}
+      {list && shown.length === 0 && (
+        <div className="noti-empty">
+          <Empty icon="bell" title={filter === 'unread' ? '안 읽은 알림이 없어요' : filter === 'mention' ? '멘션·답장 알림이 없어요' : filter === 'task' ? '업무 알림이 없어요' : '알림이 없어요'}>
+            멘션, 답장, 업무 요청이 오면 여기에 모여요.
+          </Empty>
+        </div>
+      )}
       <ul className="noti-list">
         {shown.map((n) => {
           const actor = person(n.actor_id);

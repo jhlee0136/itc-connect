@@ -2585,3 +2585,45 @@ small {
   margin: 14px 0 12px;
   background: var(--line);
 }
+
+/* 알림: 탭(왼쪽 넓게) + 모두 읽음(오른쪽) 한 줄 */
+.noti-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.noti-bar .seg.noti-tabs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.noti-bar .seg.noti-tabs button {
+  justify-content: center;
+  text-align: center;
+}
+.noti-bar > .ghost {
+  flex: none;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.noti-empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  padding: 28px 0;
+}
+.noti-empty .empty {
+  padding: 24px;
+}
+/* 레일 버튼의 키보드 포커스 표시는 버튼 안쪽에 얇게 */
+.rail-item:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 760px) {
+  .noti-bar > .ghost {
+    padding: 0 10px;
+  }
+}
