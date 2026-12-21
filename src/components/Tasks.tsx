@@ -6,6 +6,7 @@ import type { Priority, Profile, Task, TaskActivity, TaskComment, TaskStatus } f
 import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
 import { TaskDocs } from './TaskDocs';
 import { TaskChecklist } from './TaskChecklist';
+import { TaskWatchers, WatcherPicker } from './TaskWatchers';
 import {
   displayName,
   dueInfo,
@@ -176,6 +177,7 @@ export function TaskForm({
   const [assignee, setAssignee] = useState(initial?.assignee_id ?? '');
   const [due, setDue] = useState(toLocalInput(initial?.due_at));
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? 'normal');
+  const [watchers, setWatchers] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { person } = useStore();
@@ -212,6 +214,11 @@ export function TaskForm({
     if (error) {
       setErr(errText(error));
       return setBusy(false);
+    }
+    const cc = watchers.filter((w) => w !== assignee && w !== me.id);
+    if (cc.length) {
+      const { error: wErr } = await supabase.from('task_watchers').insert(cc.map((user_id) => ({ task_id: (data as Task).id, user_id })));
+      if (wErr) toast('참조자를 넣지 못했어요: ' + errText(wErr));
     }
     toast(assignee && assignee !== me.id ? `${displayName(person(assignee))}님에게 업무를 맡겼어요.` : '업무를 추가했어요.');
     onClose();
@@ -317,6 +324,17 @@ export function TaskForm({
           </button>
         )}
       </div>
+      <div className="field">
+        <span>
+          참조자 (선택) <small className="muted">진행 상황·댓글·문서 알림을 받고, 업무를 볼 수 있어요</small>
+        </span>
+        <WatcherPicker
+          selected={watchers}
+          onAdd={(id) => setWatchers((w) => [...w, id])}
+          onRemove={(id) => setWatchers((w) => w.filter((x) => x !== id))}
+          exclude={[me.id, assignee].filter(Boolean)}
+        />
+      </div>
       {assignee && assignee !== me.id && <p className="hint">담당자에게 바로 알림이 가고, 마감 하루 전에 다시 알려 줘요.</p>}
     </Modal>
   );
@@ -330,6 +348,7 @@ const ACT_LABEL: Record<string, string> = {
   due: '마감을 바꿨어요',
   priority: '중요도를 바꿨어요',
   file: '문서를 올렸어요',
+  watch: '참조자를 넣었어요',
 };
 
 export function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -443,6 +462,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   const assignee = person(t.assignee_id);
   const iAmAssignee = t.assignee_id === me.id;
   const iAmCreator = t.created_by === me.id;
+  // 참조자로만 볼 수 있는 업무는 읽기·댓글만
+  const canEdit = t.room_id ? rooms.some((r) => r.id === t.room_id) : iAmCreator || iAmAssignee;
   const due = dueInfo(t.due_at, t.status === 'done');
 
   // 지금 단계에서 내가 할 수 있는 다음 일
@@ -456,6 +477,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   }
   if (t.status === 'review' && !iAmCreator) next.push({ label: '검토 취소', to: 'doing', tone: 'ghost' });
   if (t.status === 'done') next.push({ label: '다시 열기', to: 'doing', tone: 'ghost' });
+  if (!canEdit) next.length = 0; // 참조자는 단계 버튼 없음
 
   const sendComment = async () => {
     const body = box.encode();
@@ -609,6 +631,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
         </div>
 
         <aside className="task-side">
+          {!canEdit && <p className="hint">참조로 받은 업무예요. 읽기와 댓글만 할 수 있어요.</p>}
+          <TaskWatchers task={t} canEdit={canEdit} />
           <label className="field">
             <span>단계</span>
             <select value={side.status} onChange={(e) => edit({ status: e.target.value as TaskStatus })}>

@@ -2468,3 +2468,9 @@ small {
 .check-count.full {
   color: #3f8f4f;
 }
+
+/* ── 참조자 ── */
+.watchers { display: flex; flex-direction: column; gap: 6px; }
+.watcher-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.watcher-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 6px 3px 3px; border-radius: 99px; background: var(--bg-2, #f4f5f7); font-size: 13px; }
+.watcher-chip button { border: 0; background: none; cursor: pointer; color: var(--text-3, #9aa0a8); padding: 0 2px; }
