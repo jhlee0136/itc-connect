@@ -5,6 +5,7 @@ import { go } from '../router';
 import type { Priority, Profile, Task, TaskActivity, TaskComment, TaskStatus } from '../types';
 import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
 import { TaskDocs } from './TaskDocs';
+import { TaskChecklist } from './TaskChecklist';
 import {
   displayName,
   dueInfo,
@@ -23,7 +24,7 @@ export type TaskFilter = { roomId?: string; assignee?: string; creator?: string;
 export function useTasks(f: TaskFilter) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const load = useCallback(async () => {
-    let q = supabase.from('tasks').select('*').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
+    let q = supabase.from('tasks').select('*, task_checklist(done)').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
     if (f.roomId) q = q.eq('room_id', f.roomId);
     if (f.assignee) q = q.eq('assignee_id', f.assignee);
     if (f.creator) q = q.eq('created_by', f.creator);
@@ -131,6 +132,11 @@ export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void;
       <span className="task-meta">
         {(t.priority === 'high' || t.priority === 'urgent') && <span className={'tag p-' + t.priority}>{PRIORITY_LABEL[t.priority]}</span>}
         {due && <span className={'due ' + due.tone}>{due.text}</span>}
+        {!!t.task_checklist?.length && (
+          <span className={'check-count' + (t.task_checklist.every((c) => c.done) ? ' full' : '')} title="세부 할 일">
+            <Icon name="check" size={12} /> {t.task_checklist.filter((c) => c.done).length}/{t.task_checklist.length}
+          </span>
+        )}
         {showRoom && <span className="muted small ellipsis">{room ? (room.kind === 'dm' ? room.dm_user?.name : room.name) : '개인'}</span>}
         <span className="push assignee">
           {assignee ? (
@@ -528,6 +534,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
               </button>
             ))}
           </div>
+
+          <TaskChecklist taskId={t.id} />
 
           <TaskDocs task={t} onChange={load} />
 

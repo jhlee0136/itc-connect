@@ -2340,3 +2340,121 @@ small {
   align-items: center;
   gap: 8px;
 }
+
+/* ── 세부 할 일 ───────────────────────── */
+.checklist {
+  margin: 18px 0 6px;
+}
+.check-progress {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--bg-3, #eceef1);
+  overflow: hidden;
+  margin: 2px 0 8px;
+}
+.check-progress span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: inherit;
+  transition: width 0.3s;
+}
+.check-progress span.full {
+  background: #3f8f4f;
+}
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.check-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: 8px;
+}
+.check-list li:hover {
+  background: var(--bg-2, #f4f5f7);
+}
+.check-list input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+.check-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.check-list li.done .check-body {
+  color: var(--text-3, #9aa0a8);
+  text-decoration: line-through;
+}
+.check-list li.done .check-body small {
+  text-decoration: none;
+  display: inline-block;
+}
+.check-edit {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--brand);
+  border-radius: 6px;
+  font: inherit;
+}
+.check-tools {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.check-list li:hover .check-tools,
+.check-list li:focus-within .check-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .check-tools {
+    opacity: 1;
+  }
+}
+.icon-btn.xs {
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+}
+.check-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 4px 6px 4px 10px;
+  border: 1px dashed var(--line, #d9dde3);
+  border-radius: 10px;
+  color: var(--text-3, #9aa0a8);
+}
+.check-add input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  height: 32px;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+}
+.check-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.check-count.full {
+  color: #3f8f4f;
+}

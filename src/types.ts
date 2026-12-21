@@ -69,6 +69,8 @@ export interface Task {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+  /** 목록에서만 함께 읽는 세부 할 일 완료 여부 */
+  task_checklist?: { done: boolean }[];
 }
 
 export interface TaskComment {

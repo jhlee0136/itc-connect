@@ -1193,3 +1193,7 @@ create table if not exists public.lunch_votes (
   primary key (group_id, user_id)
 );
 -- (함수 본문·정책은 Supabase 마이그레이션 기록 itc_v2_12_lunch_vote 참고)
+
+-- ───────────────────────── 업무 세부 할 일 (v2.13) ─────────────────────────
+-- task_checklist: 업무를 볼 수 있는 사람이 추가·체크·순서·삭제. 체크한 사람·시각은 서버가 적고(done_by·done_at 직접 수정 불가),
+-- 바뀔 때마다 tasks.updated_at 을 갱신한다. (정의 전체: 마이그레이션 itc_v2_13_task_checklist)
