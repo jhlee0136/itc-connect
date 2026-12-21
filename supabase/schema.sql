@@ -1213,3 +1213,7 @@ create table if not exists public.lunch_votes (
 -- ───────────────────────── 부재·휴가 상태 (v2.17) ─────────────────────────
 -- profiles.away_kind('brief' 잠시 자리 비움 | vacation | out | trip | training | remote | sick), away_from·away_until(date, 포함), away_note(≤60).
 -- 본인만 수정(edit_own 정책 + 열 권한). 표시는 클라이언트가 오늘(서울) 기준으로 판단. (마이그레이션 itc_v2_17_away_status, itc_v2_17b_away_period)
+
+-- v2.18 빈 방 자동 삭제 (migration itc_v2_18_drop_empty_rooms)
+-- room_members AFTER DELETE 트리거 drop_empty_room(): 남은 멤버가 0명이면 rooms 행 삭제
+-- (메시지·반응·공지·투표·업무·일정은 FK on delete cascade로 함께 지워짐)

@@ -531,7 +531,8 @@ export function MembersPanel({ room, members }: { room: RoomRow; members: Profil
         type="button"
         className="danger-btn sm leave"
         onClick={async () => {
-          if (!window.confirm('이 방에서 나갈까요?')) return;
+          const last = members.every((p) => p.id === me.id);
+          if (!window.confirm(last ? '마지막 참여자예요. 나가면 이 방과 대화·공지·투표·업무·일정 기록이 모두 지워져요. 나갈까요?' : '이 방에서 나갈까요?')) return;
           const { error } = await supabase.from('room_members').delete().match({ room_id: room.id, user_id: me.id });
           if (error) return toast(errText(error));
           await reloadRooms();
