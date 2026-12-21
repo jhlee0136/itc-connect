@@ -1899,6 +1899,11 @@ small {
   .task-side .danger-btn {
     display: none;
   }
+  /* 태블릿 폭: 2칸씩 두 줄 */
+  .kanban {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
 }
 @media (max-width: 760px) {
   .shell {
@@ -1964,12 +1969,17 @@ small {
   .stats {
     grid-template-columns: repeat(2, 1fr);
   }
+  /* 모바일: 할 일 → 진행 중 → 검토 요청 → 완료 를 위에서 아래로 */
   .kanban {
-    grid-template-columns: repeat(4, 78vw);
-    scroll-snap-type: x mandatory;
+    grid-template-columns: 1fr;
+    overflow-x: visible;
+    gap: 10px;
   }
   .kanban-col {
-    scroll-snap-align: start;
+    min-height: 0;
+  }
+  .kanban-col h3 {
+    margin-bottom: 6px;
   }
   .grid2 {
     grid-template-columns: 1fr;
