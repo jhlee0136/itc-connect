@@ -487,6 +487,9 @@ small {
 .check-row small {
   display: block;
 }
+.scope-note {
+  margin: -4px 0 14px;
+}
 .grid2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

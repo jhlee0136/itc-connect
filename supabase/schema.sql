@@ -436,18 +436,22 @@ end $$;
 
 create function public.add_members(p_room uuid, p_users uuid[]) returns void
 language plpgsql security definer set search_path = '' as $$
-declare rname text; rec record;
+declare r public.rooms; rec record;
 begin
   if not public.is_member(p_room) then raise exception '방 멤버만 초대할 수 있어요.'; end if;
-  select name into rname from public.rooms where id = p_room and kind = 'group';
-  if rname is null then raise exception '1:1 대화에는 초대할 수 없어요.'; end if;
+  select * into r from public.rooms where id = p_room and kind = 'group';
+  if not found then raise exception '1:1 대화에는 초대할 수 없어요.'; end if;
+  -- 비공개방은 방장(또는 관리자)만 초대한다
+  if not r.is_public and not public.is_room_owner(p_room) and not public.is_admin() then
+    raise exception '비공개방은 방장만 초대할 수 있어요.';
+  end if;
   for rec in
     insert into public.room_members (room_id, user_id)
     select p_room, p.id from public.profiles p where p.id = any(p_users) and p.status = 'approved'
     on conflict do nothing returning user_id
   loop
     perform public.notify(rec.user_id, auth.uid(), 'room_invite', '새 대화방',
-              public.display_name(auth.uid()) || '님이 ''' || rname || ''' 방에 초대했어요.', '#/room/' || p_room);
+              public.display_name(auth.uid()) || '님이 ''' || r.name || ''' 방에 초대했어요.', '#/room/' || p_room);
   end loop;
 end $$;
 

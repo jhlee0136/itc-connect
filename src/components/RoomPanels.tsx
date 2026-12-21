@@ -450,7 +450,9 @@ export function MembersPanel({ room, members }: { room: RoomRow; members: Profil
                 reloadRooms();
               }}
             />
-            <span>공개방 (누구나 찾아서 참여)</span>
+            <span>
+              공개방 <small className="muted">끄면 목록에서 숨겨지고 방장이 초대한 사람만 들어올 수 있어요.</small>
+            </span>
           </label>
           <div className="row">
             <button
@@ -486,9 +488,13 @@ export function MembersPanel({ room, members }: { room: RoomRow; members: Profil
 
       <div className="panel-head">
         <p className="field-label">멤버 {members.length}명</p>
-        <button type="button" className="primary sm" onClick={() => setInviting(true)}>
-          <Icon name="plus" size={16} /> 초대
-        </button>
+        {room.is_public || owner ? (
+          <button type="button" className="primary sm" onClick={() => setInviting(true)}>
+            <Icon name="plus" size={16} /> 초대
+          </button>
+        ) : (
+          <small className="muted">비공개방은 방장만 초대할 수 있어요</small>
+        )}
       </div>
       <ul className="plain-list">
         {members.map((p) => (

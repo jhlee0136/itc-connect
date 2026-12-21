@@ -181,12 +181,20 @@ function NewRoom({ kind, onKind, onClose }: { kind: 'group' | 'dm'; onKind: (k: 
             <span>설명 (선택)</span>
             <input value={desc} maxLength={500} onChange={(e) => setDesc(e.target.value)} placeholder="이 방에서 하는 일" />
           </label>
-          <label className="check-row">
-            <input type="checkbox" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
-            <span>
-              공개방 <small className="muted">승인된 사용자 누구나 찾아서 들어올 수 있어요. 끄면 초대한 사람만 들어와요.</small>
-            </span>
-          </label>
+          <p className="field-label">공개 범위</p>
+          <div className="seg" role="radiogroup" aria-label="공개 범위">
+            <button type="button" role="radio" aria-checked={isPublic} className={isPublic ? 'on' : ''} onClick={() => setPublic(true)}>
+              # 공개방
+            </button>
+            <button type="button" role="radio" aria-checked={!isPublic} className={!isPublic ? 'on' : ''} onClick={() => setPublic(false)}>
+              <Icon name="lock" size={14} /> 비공개방
+            </button>
+          </div>
+          <p className="muted small scope-note">
+            {isPublic
+              ? '승인된 사용자 누구나 "공개방 둘러보기"에서 찾아 들어올 수 있어요.'
+              : '목록에 보이지 않고, 방장이 초대한 사람만 들어올 수 있어요. 초대받으면 바로 대화방 목록에 나타나요.'}
+          </p>
           <p className="field-label">함께할 사람 {picked.length > 0 && <b>{picked.length}명</b>}</p>
         </>
       )}
