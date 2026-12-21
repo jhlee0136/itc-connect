@@ -1,4 +1,4 @@
-import type { Priority, TaskStatus } from './types';
+import type { AwayKind, Priority, Profile, TaskStatus } from './types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -127,4 +127,57 @@ export function isWorkHours(d = new Date()) {
 export function seoulDate(d = new Date()) {
   const p = seoulParts(d);
   return `${p.year}-${p.month}-${p.day}`;
+}
+
+// ── 부재·휴가 상태 ──
+export const AWAY_LABEL: Record<AwayKind, string> = {
+  brief: '잠시 자리 비움',
+  vacation: '휴가',
+  out: '외근',
+  trip: '출장',
+  training: '교육',
+  remote: '재택',
+  sick: '병가',
+};
+export const AWAY_ICON: Record<AwayKind, string> = {
+  brief: '☕',
+  vacation: '🌴',
+  out: '🚗',
+  trip: '✈️',
+  training: '📚',
+  remote: '🏠',
+  sick: '🤒',
+};
+
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+/** 기간 문구: "12/24~12/26", "12/24", "12/26까지" */
+export function awayPeriod(from?: string | null, until?: string | null) {
+  if (from && until) return from === until ? md(from) : `${md(from)}~${md(until)}`;
+  if (until) return `${md(until)}까지`;
+  if (from) return `${md(from)}부터`;
+  return '';
+}
+
+/**
+ * 지금 부재 중이면 표시할 정보.
+ * - 잠시 자리 비움: 날짜 없이 직접 켜고 끔
+ * - 휴가·출장 등: 시작일 전이면 아직 표시 안 함(upcoming), 종료일이 지나면 자동으로 끝
+ */
+export function awayOf(p: Partial<Pick<Profile, 'away_kind' | 'away_from' | 'away_until' | 'away_note'>> | null | undefined) {
+  if (!p?.away_kind) return null;
+  const today = seoulDate();
+  if (p.away_until && p.away_until < today) return null;
+  if (p.away_from && p.away_from > today) return null;
+  const kind = p.away_kind;
+  const label = AWAY_LABEL[kind];
+  const period = kind === 'brief' ? '' : awayPeriod(p.away_from, p.away_until);
+  const text = [label, period, p.away_note].filter(Boolean).join(' · ');
+  return { kind, label, icon: AWAY_ICON[kind], period, text };
+}
+
+/** 앞으로 잡힌(아직 시작 전) 부재 */
+export function awayUpcoming(p: Partial<Pick<Profile, 'away_kind' | 'away_from' | 'away_until'>> | null | undefined) {
+  if (!p?.away_kind || !p.away_from) return null;
+  return p.away_from > seoulDate() ? `${AWAY_LABEL[p.away_kind]} 예정 · ${awayPeriod(p.away_from, p.away_until)}` : null;
 }

@@ -3,8 +3,8 @@ import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
 import { go } from '../router';
 import type { Message, Notice, Profile, Reaction } from '../types';
-import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
-import { clock, dayLabel, displayName, fileSize, isImage, isWorkHours, MENTION_RE, plainText, sameDay, seoulDate, shortTime } from '../util';
+import { Avatar, AwayTag, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
+import { awayOf, clock, dayLabel, displayName, fileSize, isImage, isWorkHours, MENTION_RE, plainText, sameDay, seoulDate, shortTime } from '../util';
 import { downloadFile, uploadToRoom, useFileUrl } from '../files';
 import { roomTitle } from '../pages/ChatPage';
 import { NoticesPanel, PollsPanel, MembersPanel } from './RoomPanels';
@@ -71,7 +71,9 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
             {room.kind === 'group' && !room.is_public && <Icon name="lock" size={15} />} {roomTitle(room)}
           </h2>
           {room.kind === 'dm' ? (
-            <small className="muted">{room.dm_user?.department}</small>
+            <small className="muted">
+              {room.dm_user?.department} <AwayTag p={person(room.dm_user?.id)} />
+            </small>
           ) : (
             room.description && <small className="muted ellipsis">{room.description}</small>
           )}
@@ -109,6 +111,22 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
         {tab === 'members' && <MembersPanel room={room} members={members} />}
       </div>
     </div>
+  );
+}
+
+/** 1:1 대화 상대가 부재 중이면 입력창 위에 안내 */
+function AwayBanner({ roomId }: { roomId: string }) {
+  const { rooms, person } = useStore();
+  const other = person(rooms.find((r) => r.id === roomId)?.dm_user?.id);
+  const a = awayOf(other);
+  if (!a || !other) return null;
+  return (
+    <p className="away-banner">
+      {a.icon} {displayName(other)}님은 지금 <b>{a.label}</b>
+      {a.period && ` (${a.period})`}
+      {a.kind === 'brief' ? ' 중이에요. 답이 조금 늦을 수 있어요.' : ' 중이에요. 메시지를 남겨 두면 돌아와서 확인해요.'}
+      {other.away_note && <small className="block muted">메모: {other.away_note}</small>}
+    </p>
   );
 }
 
@@ -329,6 +347,7 @@ function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boole
           );
         })}
       </div>
+      {!isGroup && <AwayBanner roomId={roomId} />}
       <Composer roomId={roomId} isGroup={isGroup} members={members} onSent={appendMine} />
       {taskFrom && (
         <TaskForm

@@ -7,6 +7,7 @@ import { Avatar, Icon } from '../ui';
 import PushSetting from '../components/PushSetting';
 import InstallHint from '../components/InstallHint';
 import { useDepartments } from '../components/TaskWatchers';
+import AwaySetting from '../components/AwaySetting';
 
 export default function MePage() {
   const { me, setMe, toast } = useStore();
@@ -72,6 +73,11 @@ export default function MePage() {
         <button type="button" className="primary" disabled={!changed || busy || !f.name.trim()} onClick={save}>
           저장
         </button>
+      </section>
+
+      <section className="settings-block">
+        <p className="field-label">부재·휴가</p>
+        <AwaySetting />
       </section>
 
       <section className="settings-block">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Profile } from './types';
-import { displayName, parseBody } from './util';
+import { awayOf, displayName, parseBody } from './util';
 
 // ── 아이콘 (선 1.8px, 24 격자) ─────────────────────────
 const PATHS: Record<string, string> = {
@@ -60,17 +60,47 @@ export function Icon({ name, size = 20, className }: { name: keyof typeof PATHS 
 
 // ── 프로필 사진 ───────────────────────────────────
 const TONES = ['#3b70b6', '#2f8f83', '#8a5cc2', '#c26a3a', '#4f7d2f', '#b4456b', '#5a6b84'];
-export function Avatar({ p, size = 36 }: { p: Pick<Profile, 'id' | 'name' | 'avatar_url'> | null | undefined; size?: number }) {
+export function Avatar({
+  p,
+  size = 36,
+}: {
+  p: (Pick<Profile, 'id' | 'name' | 'avatar_url'> & Partial<Pick<Profile, 'away_kind' | 'away_from' | 'away_until' | 'away_note'>>) | null | undefined;
+  size?: number;
+}) {
   const [broken, setBroken] = useState(false);
   const name = p?.name || '?';
   const tone = TONES[(p?.id ?? '').split('').reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length];
   const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };
-  if (p?.avatar_url && !broken)
-    return <img className="avatar" style={style} src={p.avatar_url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+  const face =
+    p?.avatar_url && !broken ? (
+      <img className="avatar" style={style} src={p.avatar_url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+    ) : (
+      <span className="avatar" style={{ ...style, background: tone }} aria-hidden="true">
+        {name.slice(0, 1)}
+      </span>
+    );
+  // 부재 중이면 오른쪽 아래에 작은 표시 (작은 아바타에는 생략)
+  const away = size >= 24 ? awayOf(p) : null;
+  if (!away) return face;
   return (
-    <span className="avatar" style={{ ...style, background: tone }} aria-hidden="true">
-      {name.slice(0, 1)}
+    <span className="avatar-wrap" style={{ width: size, height: size }} title={`${name} · ${away.text}`}>
+      {face}
+      <span className="away-dot" style={{ fontSize: Math.max(10, Math.round(size * 0.36)) }} aria-label={away.label}>
+        {away.icon}
+      </span>
     </span>
+  );
+}
+
+/** 이름 옆 부재 표시 */
+export function AwayTag({ p }: { p: Partial<Pick<Profile, 'away_kind' | 'away_from' | 'away_until' | 'away_note'>> | null | undefined }) {
+  const a = awayOf(p);
+  if (!a) return null;
+  return (
+    <small className={'away-tag k-' + a.kind} title={a.text}>
+      {a.icon} {a.label}
+      {a.period && ` ${a.period}`}
+    </small>
   );
 }
 

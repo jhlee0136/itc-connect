@@ -1209,3 +1209,7 @@ create table if not exists public.lunch_votes (
 -- ───────────────────────── 일정 수정 (v2.16) ─────────────────────────
 -- events edit 정책: 등록한 사람만, 옮기는 방은 내가 멤버인 방만. before_event_update: id·등록자 보호, 시작 시각이 바뀌면 reminded_at 초기화.
 -- (정의 전체: 마이그레이션 itc_v2_16_event_edit)
+
+-- ───────────────────────── 부재·휴가 상태 (v2.17) ─────────────────────────
+-- profiles.away_kind('brief' 잠시 자리 비움 | vacation | out | trip | training | remote | sick), away_from·away_until(date, 포함), away_note(≤60).
+-- 본인만 수정(edit_own 정책 + 열 권한). 표시는 클라이언트가 오늘(서울) 기준으로 판단. (마이그레이션 itc_v2_17_away_status, itc_v2_17b_away_period)

@@ -1,4 +1,5 @@
 export type Status = 'pending' | 'approved' | 'rejected' | 'suspended';
+export type AwayKind = 'brief' | 'vacation' | 'out' | 'trip' | 'training' | 'remote' | 'sick';
 
 export interface Profile {
   id: string;
@@ -10,6 +11,13 @@ export interface Profile {
   phone_ext: string | null;
   /** 업무 시간(08~19시) 밖에는 대화 푸시를 받지 않음 */
   quiet_after_hours: boolean;
+  /** 부재 상태: 휴가·외근·출장·교육·재택·병가 */
+  away_kind?: AwayKind | null;
+  /** 이 날부터(포함) */
+  away_from?: string | null;
+  /** 이 날까지(포함). 없으면 직접 끌 때까지 */
+  away_until?: string | null;
+  away_note?: string | null;
   status: Status;
   role: 'member' | 'admin';
   created_at: string;

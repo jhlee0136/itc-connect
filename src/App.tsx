@@ -12,6 +12,7 @@ import LunchPage from './pages/LunchPage';
 import NotificationsPage from './pages/NotificationsPage';
 import AdminPage from './pages/AdminPage';
 import MePage from './pages/MePage';
+import SearchPage from './pages/SearchPage';
 import InstallHint from './components/InstallHint';
 
 export default function App() {
@@ -144,6 +145,18 @@ function Shell() {
     refreshPush();
   }, []);
 
+  // Ctrl+K / ⌘K: 통합 검색
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        go('search');
+      }
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
+
   const badge = (icon: string) => (icon === 'chat' ? chatUnread : icon === 'bell' ? unreadNoti : 0);
   const inRoom = top === 'room' && !!route[1];
 
@@ -162,6 +175,8 @@ function Shell() {
         return me.role === 'admin' ? <AdminPage /> : <ChatPage route={[]} />;
       case 'me':
         return <MePage />;
+      case 'search':
+        return <SearchPage />;
       default:
         return <ChatPage route={route} />;
     }
@@ -171,6 +186,10 @@ function Shell() {
     <div className={'shell' + (inRoom ? ' in-room' : '')}>
       <nav className="rail" aria-label="메뉴">
         <img src="icon-192.png" alt="ITC CONNECT" className="rail-logo" width={36} height={36} />
+        <a href="#/search" className={'rail-item' + (top === 'search' ? ' on' : '')} aria-label="검색 (Ctrl+K)" title="검색 (Ctrl+K)">
+          <Icon name="search" size={22} />
+          <span>검색</span>
+        </a>
         {NAV.map((n) => (
           <a key={n.icon} href={'#/' + n.path} className={'rail-item' + (n.match.includes(top) ? ' on' : '')} aria-label={n.label}>
             <Icon name={n.icon} size={22} />

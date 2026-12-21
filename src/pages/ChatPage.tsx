@@ -30,7 +30,7 @@ function roomTitle(r: RoomRow) {
 }
 
 function RoomList({ activeId }: { activeId?: string }) {
-  const { rooms, roomsReady } = useStore();
+  const { rooms, roomsReady, person } = useStore();
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState<null | 'group' | 'dm'>(null);
   const [browse, setBrowse] = useState(false);
@@ -45,8 +45,11 @@ function RoomList({ activeId }: { activeId?: string }) {
       <header className="pane-head">
         <h1>대화</h1>
         <div className="row">
-          <button type="button" className="icon-btn" onClick={() => setBrowse(true)} aria-label="공개방 둘러보기" title="공개방 둘러보기">
+          <button type="button" className="icon-btn only-mobile" onClick={() => go('search')} aria-label="통합 검색" title="통합 검색">
             <Icon name="search" />
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setBrowse(true)} aria-label="공개방 둘러보기" title="공개방 둘러보기">
+            <Icon name="people" />
           </button>
           <button type="button" className="icon-btn primary" onClick={() => setCreating('group')} aria-label="새 대화" title="새 대화">
             <Icon name="plus" />
@@ -70,7 +73,7 @@ function RoomList({ activeId }: { activeId?: string }) {
           <li key={r.id}>
             <a href={'#/room/' + r.id} className={'room-row' + (r.id === activeId ? ' on' : '')}>
               {r.kind === 'dm' ? (
-                <Avatar p={r.dm_user ? { id: r.dm_user.id, name: r.dm_user.name, avatar_url: r.dm_user.avatar_url } : null} size={42} />
+                <Avatar p={r.dm_user ? person(r.dm_user.id) ?? { id: r.dm_user.id, name: r.dm_user.name, avatar_url: r.dm_user.avatar_url } : null} size={42} />
               ) : (
                 <span className="room-icon" aria-hidden="true">
                   {r.is_public ? '#' : <Icon name="lock" size={18} />}
