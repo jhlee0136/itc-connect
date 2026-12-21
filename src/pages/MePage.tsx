@@ -72,17 +72,27 @@ export default function MePage() {
         <label className="check-row">
           <input
             type="checkbox"
-            checked={me.quiet_after_hours}
-            onChange={async (e) => {
-              const { data, error } = await supabase.from('profiles').update({ quiet_after_hours: e.target.checked }).eq('id', me.id).select().single();
-              if (error) return toast(errText(error));
+            checked={!!me.quiet_after_hours}
+            onChange={async () => {
+              // 클릭 전 값을 기준으로 뒤집고 바로 화면에 반영, 저장 결과로 다시 맞춘다
+              const prev = me;
+              const next = !me.quiet_after_hours;
+              setMe({ ...me, quiet_after_hours: next });
+              const { data, error } = await supabase.from('profiles').update({ quiet_after_hours: next }).eq('id', me.id).select().single();
+              if (error) {
+                setMe(prev);
+                return toast(errText(error));
+              }
+              const saved = (data as Profile).quiet_after_hours;
               setMe(data as Profile);
-              toast(e.target.checked ? '업무 시간 외에는 대화 알림을 보내지 않아요.' : '언제든 대화 알림을 받아요.');
+              toast(saved ? '업무 시간(08~19시) 밖에는 대화 알림을 받지 않아요.' : '업무 시간 밖에도 대화 알림을 받아요.');
             }}
           />
           <span>
             업무 시간 외 대화 알림 끄기
-            <small className="muted">08:00~19:00 밖에는 대화·멘션·답장 푸시를 받지 않아요. 메시지와 알림함 기록은 그대로 남아요.</small>
+            <small className="muted">
+              지금: <b>{me.quiet_after_hours ? '08:00~19:00 밖에는 대화·멘션·답장 푸시를 받지 않음' : '시간과 상관없이 대화 푸시를 받음'}</b>. 메시지와 알림함 기록은 그대로 남아요.
+            </small>
           </span>
         </label>
       </section>
