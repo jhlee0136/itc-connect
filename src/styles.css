@@ -2157,3 +2157,34 @@ small {
 .food-kinds .chip {
   flex: none;
 }
+
+.period-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+.period-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.period-pick select,
+.period-range input {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  font: inherit;
+  font-weight: 500;
+}
+.period-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

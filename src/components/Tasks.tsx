@@ -16,7 +16,8 @@ import {
   toLocalInput,
 } from '../util';
 
-export type TaskFilter = { roomId?: string; assignee?: string; creator?: string };
+/** from·to: 마지막으로 바뀐 날(updated_at) 기준 조회 기간, ISO 문자열 */
+export type TaskFilter = { roomId?: string; assignee?: string; creator?: string; from?: string; to?: string };
 
 /** 조건에 맞는 업무 목록 + 실시간 갱신 */
 export function useTasks(f: TaskFilter) {
@@ -26,9 +27,11 @@ export function useTasks(f: TaskFilter) {
     if (f.roomId) q = q.eq('room_id', f.roomId);
     if (f.assignee) q = q.eq('assignee_id', f.assignee);
     if (f.creator) q = q.eq('created_by', f.creator);
+    if (f.from) q = q.gte('updated_at', f.from);
+    if (f.to) q = q.lt('updated_at', f.to);
     const { data } = await q.limit(500);
     setTasks((data as Task[]) ?? []);
-  }, [f.roomId, f.assignee, f.creator]);
+  }, [f.roomId, f.assignee, f.creator, f.from, f.to]);
   useEffect(() => {
     load();
     const ch = supabase
