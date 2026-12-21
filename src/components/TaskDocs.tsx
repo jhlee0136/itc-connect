@@ -5,6 +5,7 @@ import type { Task, TaskDoc, TaskDocVersion } from '../types';
 import { Avatar, Icon, Modal } from '../ui';
 import { displayName, fileSize, shortTime } from '../util';
 import { downloadFile, MAX_FILE, uploadToTask } from '../files';
+import { DocPreview, previewKind } from './DocPreview';
 
 /** 업무 문서: 받아서 고치고 수정본으로 올리면 판이 쌓인다. 고치는 동안은 잠가서 겹치지 않게 한다. */
 export function TaskDocs({ task, onChange }: { task: Task; onChange?: () => void }) {
@@ -127,6 +128,8 @@ function DocCard({
     onChanged();
   };
   const get = (v: TaskDocVersion) => downloadFile(v.file_path, v.file_name, 'task-files').catch(() => toast('파일을 받지 못했어요.'));
+  const [viewing, setViewing] = useState<TaskDocVersion | null>(null);
+  const canView = (v: TaskDocVersion) => previewKind(v.file_name) !== null;
 
   return (
     <li className={'doc' + (lockedByOther ? ' locked' : '')}>
@@ -156,8 +159,13 @@ function DocCard({
         </p>
       )}
       <div className="row wrap">
+        {latest && canView(latest) && (
+          <button type="button" className="primary sm" onClick={() => setViewing(latest)}>
+            <Icon name="eye" size={14} /> 바로 보기
+          </button>
+        )}
         {latest && (
-          <button type="button" className="primary sm" onClick={() => get(latest)}>
+          <button type="button" className={(canView(latest) ? 'ghost' : 'primary') + ' sm'} onClick={() => get(latest)}>
             <Icon name="download" size={14} /> 최신본 받기
           </button>
         )}
@@ -216,12 +224,27 @@ function DocCard({
                 {displayName(person(v.uploaded_by))} <small className="muted">· {shortTime(v.created_at)} · {fileSize(v.file_size)}</small>
                 {v.note && <small className="muted block">“{v.note}”</small>}
               </span>
-              <button type="button" className="icon-btn sm" aria-label={`${v.version}판 받기`} onClick={() => get(v)}>
+              {canView(v) && (
+                <button type="button" className="icon-btn sm" aria-label={`${v.version}판 바로 보기`} title="바로 보기" onClick={() => setViewing(v)}>
+                  <Icon name="eye" size={14} />
+                </button>
+              )}
+              <button type="button" className="icon-btn sm" aria-label={`${v.version}판 받기`} title="받기" onClick={() => get(v)}>
                 <Icon name="download" size={14} />
               </button>
             </li>
           ))}
         </ol>
+      )}
+      {viewing && (
+        <DocPreview
+          path={viewing.file_path}
+          name={viewing.file_name}
+          bucket="task-files"
+          caption={`${viewing.version}판 · ${displayName(person(viewing.uploaded_by))} · ${shortTime(viewing.created_at)}`}
+          onDownload={() => get(viewing)}
+          onClose={() => setViewing(null)}
+        />
       )}
     </li>
   );
