@@ -131,16 +131,21 @@ export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void;
   return (
     <button type="button" className={'task-card p-' + t.priority} onClick={onOpen}>
       <span className="task-title">{t.title}</span>
-      <span className="task-meta">
-        {(t.priority === 'high' || t.priority === 'urgent') && <span className={'tag p-' + t.priority}>{PRIORITY_LABEL[t.priority]}</span>}
-        {due && <span className={'due ' + due.tone}>{due.text}</span>}
-        {!!t.task_checklist?.length && (
-          <span className={'check-count' + (t.task_checklist.every((c) => c.done) ? ' full' : '')} title="세부 할 일">
-            <Icon name="check" size={12} /> {t.task_checklist.filter((c) => c.done).length}/{t.task_checklist.length}
-          </span>
-        )}
-        {showRoom && <span className="muted small ellipsis">{room ? (room.kind === 'dm' ? room.dm_user?.name : room.name) : '개인'}</span>}
-        <span className="push assignee">
+      {((t.priority === 'high' || t.priority === 'urgent') || due || !!t.task_checklist?.length) && (
+        <span className="task-meta">
+          {(t.priority === 'high' || t.priority === 'urgent') && <span className={'tag p-' + t.priority}>{PRIORITY_LABEL[t.priority]}</span>}
+          {due && <span className={'due ' + due.tone}>{due.text}</span>}
+          {!!t.task_checklist?.length && (
+            <span className={'check-count' + (t.task_checklist.every((c) => c.done) ? ' full' : '')} title="세부 할 일">
+              <Icon name="check" size={12} /> {t.task_checklist.filter((c) => c.done).length}/{t.task_checklist.length}
+            </span>
+          )}
+        </span>
+      )}
+      {/* 아래 줄: 위치(왼쪽) · 담당자(오른쪽) — 카드마다 같은 자리 */}
+      <span className="task-foot">
+        {showRoom ? <span className="muted small ellipsis">{room ? (room.kind === 'dm' ? room.dm_user?.name : room.name) : '개인'}</span> : <span />}
+        <span className="assignee">
           {assignee ? (
             <>
               <Avatar p={assignee} size={22} />
@@ -647,7 +652,6 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
 
         <aside className="task-side">
           {!canEdit && <p className="hint">참조로 받은 업무예요. 읽기와 댓글만 할 수 있어요.</p>}
-          <TaskWatchers task={t} canEdit={canEdit} />
           <fieldset className="plain-fieldset" disabled={!canEdit}>
           <label className="field">
             <span>단계</span>
@@ -697,6 +701,9 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
               </button>
             </div>
           </div>}
+          {/* 참조자는 바로 저장되므로 저장 상자 아래에 따로 둔다 */}
+          <div className="side-sep" />
+          <TaskWatchers task={t} canEdit={canEdit} />
           <dl className="facts">
             <dt>요청한 사람</dt>
             <dd>

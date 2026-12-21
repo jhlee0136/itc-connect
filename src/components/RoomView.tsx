@@ -678,7 +678,11 @@ function Composer({
         state={state}
         candidates={members.filter((p) => p.id !== me.id)}
         allowAll={isGroup}
-        placeholder={placeholder ?? (isGroup ? '메시지 입력 · @로 사람 부르기 · Shift+Enter 줄바꿈' : '메시지 입력')}
+        placeholder={
+          placeholder ??
+          // 휴대폰에서는 한 줄에 들어가게 짧게
+          (isGroup ? (window.matchMedia('(max-width: 760px)').matches ? '메시지 입력 · @로 사람 부르기' : '메시지 입력 · @로 사람 부르기 · Shift+Enter 줄바꿈') : '메시지 입력')
+        }
         onSubmit={send}
         onPaste={(e) => {
           const files = Array.from(e.clipboardData.files);
@@ -797,7 +801,7 @@ function Thread({ roomId, parentId, isGroup, members }: { roomId: string; parent
           parentId={parentId}
           isGroup={isGroup}
           members={members}
-          placeholder="답장 입력 · 원글 작성자에게 알림이 가요"
+          placeholder={window.matchMedia('(max-width: 760px)').matches ? '답장 입력' : '답장 입력 · 원글 작성자에게 알림이 가요'}
           onSent={(m) => setReplies((old) => (old.some((x) => x.id === m.id) ? old : [...old, m]))}
         />
       )}

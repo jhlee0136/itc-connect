@@ -59,13 +59,13 @@ export default function MePage() {
                 <option key={d.name} value={d.name} />
               ))}
             </datalist>
-            <small className="muted">부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 목록에서 고르면 정확해요.</small>
           </label>
           <label className="field">
             <span>직책</span>
             <input value={f.title} maxLength={40} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 주무관" />
           </label>
         </div>
+        <small className="muted field-note">부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 목록에서 고르면 정확해요.</small>
         <label className="field">
           <span>내선번호</span>
           <input value={f.phone_ext} maxLength={20} onChange={(e) => setF({ ...f, phone_ext: e.target.value })} inputMode="tel" />
