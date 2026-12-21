@@ -381,6 +381,13 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
       ].sort((x, y) => x.at.localeCompare(y.at)),
     [comments, acts],
   );
+  // 기록이 길어지면 최근 8개만 보이고 나머지는 '더 보기'로
+  const [showAll, setShowAll] = useState(false);
+  const [onlyComments, setOnlyComments] = useState(false);
+  const shown = onlyComments ? timeline.filter((x) => x.kind === 'c') : timeline;
+  const RECENT = 8;
+  const hidden = showAll ? 0 : Math.max(0, shown.length - RECENT);
+  const visible = shown.slice(hidden);
 
   if (t === undefined)
     return (
@@ -524,10 +531,27 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
 
           <TaskDocs task={t} onChange={load} />
 
-          <h3 className="sub-h">댓글·기록</h3>
+          <div className="tl-head">
+            <h3 className="sub-h">댓글·기록</h3>
+            <div className="seg sm" role="radiogroup" aria-label="보기">
+              <button type="button" role="radio" aria-checked={!onlyComments} className={!onlyComments ? 'on' : ''} onClick={() => setOnlyComments(false)}>
+                전체 {timeline.length}
+              </button>
+              <button type="button" role="radio" aria-checked={onlyComments} className={onlyComments ? 'on' : ''} onClick={() => setOnlyComments(true)}>
+                댓글 {comments.length}
+              </button>
+            </div>
+          </div>
           <ul className="timeline">
-            {timeline.length === 0 && <li className="muted">아직 댓글이 없어요.</li>}
-            {timeline.map((x) =>
+            {shown.length === 0 && <li className="muted">아직 댓글이 없어요.</li>}
+            {hidden > 0 && (
+              <li>
+                <button type="button" className="link small" onClick={() => setShowAll(true)}>
+                  이전 기록 {hidden}개 더 보기
+                </button>
+              </li>
+            )}
+            {visible.map((x) =>
               x.kind === 'c' ? (
                 <li key={'c' + x.c.id} className="tl-comment">
                   <Avatar p={person(x.c.author_id)} size={28} />

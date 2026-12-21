@@ -2218,3 +2218,19 @@ small {
   color: #9a6400;
   font-weight: 600;
 }
+
+.tl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tl-head .seg {
+  margin-bottom: 0;
+}
+.seg.sm button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
