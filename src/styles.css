@@ -2627,3 +2627,46 @@ small {
     padding: 0 10px;
   }
 }
+
+/* ── 휴대폰: 화면 고정 (좌우 흔들림 막기) ── */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  width: 100%;
+}
+#root {
+  width: 100%;
+  overflow: hidden;
+}
+.page,
+.messages,
+.pane-list,
+.room-body {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+button,
+a,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation; /* 두 번 탭 확대 막기 */
+}
+@media (max-width: 760px) {
+  /* iPhone은 16px보다 작은 입력칸을 누르면 화면을 확대해 좌우로 밀린다 */
+  input,
+  select,
+  textarea,
+  .composer textarea {
+    font-size: 16px;
+  }
+}
+/* 로그인·승인 대기 화면은 자체 스크롤 (페이지 전체 스크롤을 막았으므로) */
+.center-screen,
+.login {
+  height: 100%;
+  overflow-y: auto;
+  justify-content: safe center;
+}
