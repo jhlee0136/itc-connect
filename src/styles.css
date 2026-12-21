@@ -1353,7 +1353,7 @@ small {
 }
 .kanban {
   display: grid;
-  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(190px, 1fr));
   gap: 12px;
   overflow-x: auto;
   padding-bottom: 8px;
@@ -1430,6 +1430,19 @@ small {
 }
 .task-card.p-urgent {
   border-left-color: var(--danger);
+}
+.task-meta .assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 55%;
+}
+.task-meta .assignee small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
 }
 .task-title {
   font-weight: 600;

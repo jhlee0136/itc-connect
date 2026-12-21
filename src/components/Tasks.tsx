@@ -129,7 +129,16 @@ export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void;
         {(t.priority === 'high' || t.priority === 'urgent') && <span className={'tag p-' + t.priority}>{PRIORITY_LABEL[t.priority]}</span>}
         {due && <span className={'due ' + due.tone}>{due.text}</span>}
         {showRoom && <span className="muted small ellipsis">{room ? (room.kind === 'dm' ? room.dm_user?.name : room.name) : '개인'}</span>}
-        <span className="push">{assignee ? <Avatar p={assignee} size={22} /> : <small className="muted">담당자 없음</small>}</span>
+        <span className="push assignee">
+          {assignee ? (
+            <>
+              <Avatar p={assignee} size={22} />
+              <small>{displayName(assignee)}</small>
+            </>
+          ) : (
+            <small className="muted">담당자 없음</small>
+          )}
+        </span>
       </span>
     </button>
   );
