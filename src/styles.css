@@ -2200,3 +2200,21 @@ small {
   align-items: center;
   gap: 6px;
 }
+
+.side-save {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 16px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-2, #f4f5f7);
+}
+.side-save.on {
+  background: #fff7e6;
+  box-shadow: inset 0 0 0 1px #f0c36d;
+}
+.side-save .hint-text {
+  color: #9a6400;
+  font-weight: 600;
+}

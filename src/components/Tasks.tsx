@@ -336,6 +336,9 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
+  // 오른쪽 칸(단계·담당자·마감·중요도)은 고친 뒤 '저장'을 눌러야 반영된다
+  const [draft, setDraft] = useState<Pick<Task, 'status' | 'assignee_id' | 'due_at' | 'priority'> | null>(null);
+  const [saving, setSaving] = useState(false);
   const box = useMentionText();
 
   const load = useCallback(async () => {
@@ -394,9 +397,33 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
       </Modal>
     );
 
-  const patch = async (p: Partial<Task>) => {
+  const patch = async (p: Partial<Task>, done = '저장했어요.') => {
     const { error } = await supabase.from('tasks').update(p).eq('id', t.id);
-    if (error) toast(errText(error));
+    if (error) {
+      toast(errText(error));
+      return false;
+    }
+    toast(done);
+    load();
+    return true;
+  };
+  const side = draft ?? { status: t.status, assignee_id: t.assignee_id, due_at: t.due_at, priority: t.priority };
+  const edit = (p: Partial<typeof side>) => setDraft({ ...side, ...p });
+  const sameTime = (a: string | null, b: string | null) => (a && b ? new Date(a).getTime() === new Date(b).getTime() : a === b);
+  const dirty =
+    !!draft &&
+    (draft.status !== t.status || draft.assignee_id !== t.assignee_id || draft.priority !== t.priority || !sameTime(draft.due_at, t.due_at));
+  const saveSide = async () => {
+    if (!draft) return;
+    setSaving(true);
+    const p: Partial<Task> = {};
+    if (draft.status !== t.status) p.status = draft.status;
+    if (draft.assignee_id !== t.assignee_id) p.assignee_id = draft.assignee_id;
+    if (draft.priority !== t.priority) p.priority = draft.priority;
+    if (!sameTime(draft.due_at, t.due_at)) p.due_at = draft.due_at;
+    const ok = await patch(p);
+    setSaving(false);
+    if (ok) setDraft(null);
   };
   const room = rooms.find((r) => r.id === t.room_id);
   const creator = person(t.created_by);
@@ -427,7 +454,14 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   };
 
   return (
-    <Modal title="업무" onClose={onClose} wide>
+    <Modal
+      title="업무"
+      onClose={() => {
+        if (dirty && !window.confirm('저장하지 않은 변경이 있어요. 저장하지 않고 닫을까요?')) return;
+        onClose();
+      }}
+      wide
+    >
       <div className="task-detail">
         <div className="task-main">
           <div className="stepper" aria-label="진행 단계">
@@ -450,8 +484,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
                   className="primary sm"
                   disabled={!title.trim()}
                   onClick={async () => {
-                    await patch({ title: title.trim(), description: desc.trim() });
-                    setEditing(false);
+                    if (await patch({ title: title.trim(), description: desc.trim() })) setEditing(false);
                   }}
                 >
                   저장
@@ -480,7 +513,10 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
           )}
           <div className="row wrap gap">
             {next.map((n) => (
-              <button key={n.label} type="button" className={n.tone ?? 'primary'} onClick={() => patch({ status: n.to })}>
+              <button key={n.label} type="button" className={n.tone ?? 'primary'} onClick={() => {
+                  setDraft(null);
+                  patch({ status: n.to }, `'${STATUS_LABEL[n.to]}' 단계로 바꿨어요.`);
+                }}>
                 {n.label}
               </button>
             ))}
@@ -543,7 +579,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
         <aside className="task-side">
           <label className="field">
             <span>단계</span>
-            <select value={t.status} onChange={(e) => patch({ status: e.target.value as TaskStatus })}>
+            <select value={side.status} onChange={(e) => edit({ status: e.target.value as TaskStatus })}>
               {STATUS_ORDER.map((s) => (
                 <option key={s} value={s}>
                   {STATUS_LABEL[s]}
@@ -553,7 +589,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
           </label>
           <label className="field">
             <span>담당자</span>
-            <select value={t.assignee_id ?? ''} onChange={(e) => patch({ assignee_id: e.target.value || null })}>
+            <select value={side.assignee_id ?? ''} onChange={(e) => edit({ assignee_id: e.target.value || null })}>
               <option value="">정하지 않음</option>
               {members.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -565,11 +601,11 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
           </label>
           <label className="field">
             <span>마감 {due && <em className={'due ' + due.tone}>{due.tone === 'late' ? '지남' : due.tone === 'soon' ? '오늘까지' : ''}</em>}</span>
-            <input type="datetime-local" value={toLocalInput(t.due_at)} onChange={(e) => patch({ due_at: fromLocalInput(e.target.value) })} />
+            <input type="datetime-local" value={toLocalInput(side.due_at)} onChange={(e) => edit({ due_at: fromLocalInput(e.target.value) })} />
           </label>
           <label className="field">
             <span>중요도</span>
-            <select value={t.priority} onChange={(e) => patch({ priority: e.target.value as Priority })}>
+            <select value={side.priority} onChange={(e) => edit({ priority: e.target.value as Priority })}>
               {(Object.keys(PRIORITY_LABEL) as Priority[]).map((p) => (
                 <option key={p} value={p}>
                   {PRIORITY_LABEL[p]}
@@ -577,6 +613,17 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
               ))}
             </select>
           </label>
+          <div className={'side-save' + (dirty ? ' on' : '')}>
+            {dirty ? <small className="hint-text">바뀐 내용이 있어요. 저장을 눌러야 반영돼요.</small> : <small className="muted">고친 뒤 저장을 누르세요.</small>}
+            <div className="row">
+              <button type="button" className="ghost sm" disabled={!dirty || saving} onClick={() => setDraft(null)}>
+                되돌리기
+              </button>
+              <button type="button" className="primary sm grow" disabled={!dirty || saving} onClick={saveSide}>
+                {saving ? '저장 중…' : '저장'}
+              </button>
+            </div>
+          </div>
           <dl className="facts">
             <dt>요청한 사람</dt>
             <dd>
