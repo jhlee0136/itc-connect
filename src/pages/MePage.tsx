@@ -6,9 +6,11 @@ import type { Profile } from '../types';
 import { Avatar, Icon } from '../ui';
 import PushSetting from '../components/PushSetting';
 import InstallHint from '../components/InstallHint';
+import { useDepartments } from '../components/TaskWatchers';
 
 export default function MePage() {
   const { me, setMe, toast } = useStore();
+  const depts = useDepartments();
   const [f, setF] = useState({ name: me.name, department: me.department ?? '', title: me.title ?? '', phone_ext: me.phone_ext ?? '' });
   const [busy, setBusy] = useState(false);
   const changed = f.name !== me.name || f.department !== (me.department ?? '') || f.title !== (me.title ?? '') || f.phone_ext !== (me.phone_ext ?? '');
@@ -50,7 +52,13 @@ export default function MePage() {
         <div className="grid2">
           <label className="field">
             <span>부서</span>
-            <input value={f.department} maxLength={40} onChange={(e) => setF({ ...f, department: e.target.value })} placeholder="예: 교무처" />
+            <input list="my-dept-options" value={f.department} maxLength={40} onChange={(e) => setF({ ...f, department: e.target.value })} placeholder="예: 교무처" />
+            <datalist id="my-dept-options">
+              {depts.map((d) => (
+                <option key={d.name} value={d.name} />
+              ))}
+            </datalist>
+            <small className="muted">부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 목록에서 고르면 정확해요.</small>
           </label>
           <label className="field">
             <span>직책</span>

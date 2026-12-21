@@ -1201,3 +1201,7 @@ create table if not exists public.lunch_votes (
 -- ───────────────────────── 업무 참조자 (v2.14) ─────────────────────────
 -- task_watchers: 참조자는 업무·댓글·문서·체크리스트를 볼 수 있고 댓글만 쓸 수 있다(can_view_task).
 -- 검토 요청·완료·단계 변경·댓글·문서 알림을 받는다. (정의 전체: 마이그레이션 itc_v2_14_task_watchers)
+
+-- ───────────────────────── 부서 참조·관리자 부서 변경 (v2.15) ─────────────────────────
+-- set_member_department(p_user, p_department): 관리자만. task_watch_depts(task_id, department): 부서명으로 연결,
+-- can_view_task·task_watcher_ids 가 그 부서(profiles.department 일치) 사람을 포함. (정의 전체: 마이그레이션 itc_v2_15_dept_watch)

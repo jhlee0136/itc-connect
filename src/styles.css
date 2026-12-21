@@ -2476,3 +2476,9 @@ small {
 .watcher-chip button { border: 0; background: none; cursor: pointer; color: var(--text-3, #9aa0a8); padding: 0 2px; }
 .plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }
 .plain-fieldset:disabled select, .plain-fieldset:disabled input { opacity: 0.75; cursor: default; }
+.watcher-chip.dept { background: var(--brand-soft, #e8eff8); color: var(--brand); font-weight: 600; }
+.watcher-chip .dept-ico { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+.dept-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--brand); cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
+.dept-btn:hover { text-decoration: underline; }
+.dept-edit { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
+.dept-edit input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--brand); border-radius: 6px; font: inherit; }

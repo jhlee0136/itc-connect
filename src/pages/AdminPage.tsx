@@ -32,6 +32,20 @@ export default function AdminPage() {
     if (error) return toast(errText(error));
     toast(`${displayName(p)}님: ${STATUS_LABEL[s]}`);
   };
+  // 부서명 고치기 (같은 부서명끼리 '부서 참조'로 묶인다)
+  const [deptId, setDeptId] = useState<string | null>(null);
+  const [deptText, setDeptText] = useState('');
+  const departments = useMemo(
+    () => [...new Set(people.map((p) => p.department?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'ko')),
+    [people],
+  );
+  const saveDept = async (p: Profile) => {
+    const { error } = await supabase.rpc('set_member_department', { p_user: p.id, p_department: deptText });
+    if (error) return toast(errText(error));
+    setDeptId(null);
+    toast(deptText.trim() ? `${displayName(p)}님의 부서: ${deptText.trim()}` : `${displayName(p)}님의 부서를 비웠어요.`);
+  };
+
   const setRole = async (p: Profile, r: 'member' | 'admin') => {
     if (!window.confirm(r === 'admin' ? `${displayName(p)}님을 관리자로 지정할까요? 사용자 승인 권한이 생겨요.` : `${displayName(p)}님의 관리자 권한을 뺄까요?`)) return;
     const { error } = await supabase.rpc('set_member_role', { p_user: p.id, p_role: r });
@@ -43,7 +57,10 @@ export default function AdminPage() {
       <header className="page-head">
         <h1>사용자 관리</h1>
       </header>
-      <p className="muted">Google 계정으로 처음 로그인한 사람은 '승인 대기'에 나타나요. 승인하면 바로 앱을 쓸 수 있고 본인에게 알림이 가요.</p>
+      <p className="muted">
+        Google 계정으로 처음 로그인한 사람은 '승인 대기'에 나타나요. 승인하면 바로 앱을 쓸 수 있고 본인에게 알림이 가요. 부서명을 누르면 고칠 수 있어요.
+        부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요.
+      </p>
       <div className="seg" role="tablist">
         {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
           <button key={s} type="button" role="tab" aria-selected={tab === s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>
@@ -56,6 +73,11 @@ export default function AdminPage() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 이메일, 부서" />
       </label>
       {list.length === 0 && <Empty icon="people" title={tab === 'pending' ? '승인을 기다리는 사람이 없어요' : '해당하는 사람이 없어요'} />}
+      <datalist id="dept-options">
+        {departments.map((d) => (
+          <option key={d} value={d} />
+        ))}
+      </datalist>
       <ul className="plain-list">
         {list.map((p) => (
           <li key={p.id} className="person-row admin-row">
@@ -63,9 +85,48 @@ export default function AdminPage() {
             <span className="grow min0">
               <strong>{displayName(p)}</strong> {p.role === 'admin' && <small className="tag">관리자</small>}
               <small className="muted block ellipsis">{p.email}</small>
-              <small className="muted block">
-                {[p.department, p.title].filter(Boolean).join(' · ')} {p.department || p.title ? '· ' : ''}가입 {shortTime(p.created_at)}
-              </small>
+              {deptId === p.id ? (
+                <form
+                  className="dept-edit"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveDept(p);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    list="dept-options"
+                    value={deptText}
+                    maxLength={40}
+                    placeholder="부서명 (비우면 부서 없음)"
+                    onChange={(e) => setDeptText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setDeptId(null);
+                    }}
+                  />
+                  <button type="submit" className="primary sm">
+                    저장
+                  </button>
+                  <button type="button" className="ghost sm" onClick={() => setDeptId(null)}>
+                    취소
+                  </button>
+                </form>
+              ) : (
+                <small className="muted block">
+                  <button
+                    type="button"
+                    className="dept-btn"
+                    title="부서명 고치기"
+                    onClick={() => {
+                      setDeptId(p.id);
+                      setDeptText(p.department ?? '');
+                    }}
+                  >
+                    {p.department || '부서 없음'} <Icon name="edit" size={12} />
+                  </button>
+                  {p.title ? ` · ${p.title}` : ''} · 가입 {shortTime(p.created_at)}
+                </small>
+              )}
             </span>
             {p.id === me.id ? (
               <small className="muted">나</small>

@@ -178,6 +178,7 @@ export function TaskForm({
   const [due, setDue] = useState(toLocalInput(initial?.due_at));
   const [priority, setPriority] = useState<Priority>(initial?.priority ?? 'normal');
   const [watchers, setWatchers] = useState<string[]>([]);
+  const [watchDepts, setWatchDepts] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { person } = useStore();
@@ -219,6 +220,10 @@ export function TaskForm({
     if (cc.length) {
       const { error: wErr } = await supabase.from('task_watchers').insert(cc.map((user_id) => ({ task_id: (data as Task).id, user_id })));
       if (wErr) toast('참조자를 넣지 못했어요: ' + errText(wErr));
+    }
+    if (watchDepts.length) {
+      const { error: dErr } = await supabase.from('task_watch_depts').insert(watchDepts.map((department) => ({ task_id: (data as Task).id, department })));
+      if (dErr) toast('부서 참조를 넣지 못했어요: ' + errText(dErr));
     }
     toast(assignee && assignee !== me.id ? `${displayName(person(assignee))}님에게 업무를 맡겼어요.` : '업무를 추가했어요.');
     onClose();
@@ -330,6 +335,9 @@ export function TaskForm({
         </span>
         <WatcherPicker
           selected={watchers}
+          depts={watchDepts}
+          onAddDept={(d) => setWatchDepts((w) => [...w, d])}
+          onRemoveDept={(d) => setWatchDepts((w) => w.filter((x) => x !== d))}
           onAdd={(id) => setWatchers((w) => [...w, id])}
           onRemove={(id) => setWatchers((w) => w.filter((x) => x !== id))}
           exclude={[me.id, assignee].filter(Boolean)}
