@@ -170,6 +170,8 @@ export interface LunchGroup {
   note: string;
   meet_at: string;
   max_members: number | null;
+  /** 장소 투표 중이면 true. 마감하면 place_* 가 정해진다 */
+  voting: boolean;
   created_at: string;
 }
 

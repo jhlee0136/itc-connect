@@ -1172,3 +1172,24 @@ begin
   return new;
 end $$;
 -- after_message: 일반 메시지 푸시 대상(targets)을 보내기 전에 public.awake_users(targets) 로 거른다 (위 정의에 반영)
+
+-- ───────────────────────── 점심 장소 투표 (v2.12) ─────────────────────────
+-- 마이그레이션 itc_v2_12_lunch_vote 와 같다: lunch_groups.voting, lunch_candidates, lunch_votes,
+-- create_lunch_vote(meet_at, note, cands jsonb) / vote_lunch(group, candidate) / close_lunch_vote(group, candidate?)
+-- 후보·표는 함수로만 쓴다(직접 insert 금지). 투표하면 모임에 함께하고, 마감하면 최다 득표 장소로 정하고 알림(lunch_place).
+alter table public.lunch_groups add column if not exists voting boolean not null default false;
+create table if not exists public.lunch_candidates (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.lunch_groups(id) on delete cascade,
+  place_name text not null check (char_length(place_name) between 1 and 100),
+  place_id text, place_address text, place_url text, category text,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.lunch_votes (
+  group_id uuid not null references public.lunch_groups(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  candidate_id uuid not null references public.lunch_candidates(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+-- (함수 본문·정책은 Supabase 마이그레이션 기록 itc_v2_12_lunch_vote 참고)

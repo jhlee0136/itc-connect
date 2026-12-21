@@ -24,6 +24,7 @@ const ICON: Record<string, string> = {
   event: 'calendar',
   event_soon: 'calendar',
   lunch_join: 'lunch',
+  lunch_place: 'lunch',
   signup: 'shield',
   approved: 'check',
 };
