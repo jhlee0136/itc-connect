@@ -28,11 +28,22 @@ export function useFileUrl(path: string | null, bucket: Bucket = 'chat-files') {
   return url;
 }
 
-/** 내려받을 때는 원래 이름(한글 포함)으로 저장되게 한다 */
+/**
+ * 내려받을 때는 원래 이름(한글 포함)으로 저장되게 한다.
+ * 서버가 주는 파일 이름은 %EC%82… 처럼 깨져 보여서, 파일을 받아 브라우저에서 이름을 붙여 저장한다.
+ */
 export async function downloadFile(path: string, name: string, bucket: Bucket = 'chat-files') {
-  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 300, { download: name });
+  const { data, error } = await supabase.storage.from(bucket).download(path);
   if (error || !data) throw error ?? new Error('download failed');
-  window.open(data.signedUrl, '_blank', 'noopener');
+  const url = URL.createObjectURL(data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export const MAX_FILE = 50 * 1024 * 1024;
