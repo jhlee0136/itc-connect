@@ -167,7 +167,7 @@ export interface LunchGroup {
   place_url: string | null;
   note: string;
   meet_at: string;
-  max_members: number;
+  max_members: number | null;
   created_at: string;
 }
 

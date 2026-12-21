@@ -2141,3 +2141,19 @@ small {
     padding: 20px 16px;
   }
 }
+
+.quick-days {
+  gap: 6px;
+  margin: -4px 0 14px;
+}
+
+.food-kinds {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: none;
+}
+.food-kinds .chip {
+  flex: none;
+}

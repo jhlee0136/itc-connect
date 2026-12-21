@@ -230,7 +230,7 @@ create table public.lunch_groups (
   place_url     text,
   note          text not null default '' check (char_length(note) <= 300),
   meet_at       timestamptz not null,
-  max_members   int not null default 4 check (max_members between 2 and 20),
+  max_members   int check (max_members between 2 and 20),  -- 비우면 인원 제한 없음
   created_at    timestamptz not null default now()
 );
 create table public.lunch_members (
@@ -758,7 +758,7 @@ begin
   if not public.is_approved() then raise exception '승인된 사용자만 쓸 수 있어요.'; end if;
   select * into g from public.lunch_groups where id = p_group for update;
   if g is null or g.meet_at < now() then raise exception '지난 모임이에요.'; end if;
-  if (select count(*) from public.lunch_members where group_id = p_group) >= g.max_members then
+  if g.max_members is not null and (select count(*) from public.lunch_members where group_id = p_group) >= g.max_members then
     raise exception '자리가 다 찼어요.';
   end if;
   insert into public.lunch_members (group_id, user_id) values (p_group, auth.uid()) on conflict do nothing;
