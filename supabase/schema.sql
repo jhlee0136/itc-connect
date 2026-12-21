@@ -991,3 +991,149 @@ alter publication supabase_realtime add table
   public.notices, public.notice_reads, public.polls, public.poll_votes,
   public.tasks, public.task_comments, public.events, public.event_rsvps,
   public.lunch_groups, public.lunch_members, public.notifications;
+
+-- ───────── 업무 문서: 한 문서에 여러 판(수정본), 고치는 동안 잠금 ─────────
+create table public.task_docs (
+  id             uuid primary key default gen_random_uuid(),
+  task_id        uuid not null references public.tasks(id) on delete cascade,
+  title          text not null check (char_length(title) between 1 and 120),
+  created_by     uuid references public.profiles(id) on delete set null default auth.uid(),
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  latest_version int not null default 0,
+  locked_by      uuid references public.profiles(id) on delete set null,
+  locked_at      timestamptz
+);
+create index on public.task_docs (task_id, updated_at desc);
+
+create table public.task_doc_versions (
+  id          uuid primary key default gen_random_uuid(),
+  doc_id      uuid not null references public.task_docs(id) on delete cascade,
+  task_id     uuid not null references public.tasks(id) on delete cascade,
+  version     int not null,
+  file_path   text not null unique,
+  file_name   text not null check (char_length(file_name) between 1 and 200),
+  file_type   text not null default 'application/octet-stream',
+  file_size   bigint not null check (file_size between 0 and 52428800),
+  note        text not null default '' check (char_length(note) <= 500),
+  uploaded_by uuid references public.profiles(id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now(),
+  unique (doc_id, version)
+);
+create index on public.task_doc_versions (task_id);
+
+create function public.before_task_doc() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.created_by := auth.uid();
+  new.latest_version := 0;
+  new.locked_by := null;
+  new.locked_at := null;
+  return new;
+end $$;
+create trigger before_task_doc before insert on public.task_docs
+for each row execute function public.before_task_doc();
+
+-- 판 번호는 서버가 매긴다. 다른 사람이 잠가 둔 문서에는 올릴 수 없다.
+create function public.before_doc_version() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare d public.task_docs;
+begin
+  select * into d from public.task_docs where id = new.doc_id for update;
+  if not found then raise exception '문서를 찾을 수 없어요.'; end if;
+  if d.locked_by is not null and d.locked_by <> auth.uid() then
+    raise exception '%님이 고치는 중이라 지금은 올릴 수 없어요.', public.display_name(d.locked_by);
+  end if;
+  if split_part(new.file_path, '/', 1) <> d.task_id::text then
+    raise exception '파일 위치가 올바르지 않아요.';
+  end if;
+  new.task_id := d.task_id;
+  new.version := d.latest_version + 1;
+  new.uploaded_by := auth.uid();
+  new.created_at := now();
+  return new;
+end $$;
+create trigger before_doc_version before insert on public.task_doc_versions
+for each row execute function public.before_doc_version();
+
+create function public.after_doc_version() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare d public.task_docs; t public.tasks; who text; body text;
+begin
+  -- 수정본을 올리면 내가 건 잠금은 풀린다
+  update public.task_docs
+     set latest_version = new.version, updated_at = now(),
+         locked_by = case when locked_by = new.uploaded_by then null else locked_by end,
+         locked_at = case when locked_by = new.uploaded_by then null else locked_at end
+   where id = new.doc_id returning * into d;
+  select * into t from public.tasks where id = new.task_id;
+  who := public.display_name(new.uploaded_by);
+  body := d.title || ' ' || new.version || '판' || case when new.note <> '' then ' · ' || new.note else '' end;
+  insert into public.task_activity (task_id, actor_id, kind, detail)
+  values (new.task_id, new.uploaded_by, 'file', body);
+  perform public.notify(u, new.uploaded_by, 'task_file',
+            who || '님이 ' || case when new.version = 1 then '문서를 올렸어요' else '수정본을 올렸어요' end,
+            t.title || ': ' || body, '#/task/' || t.id)
+     from unnest(array[t.created_by, t.assignee_id]) u group by u;
+  return null;
+end $$;
+create trigger after_doc_version after insert on public.task_doc_versions
+for each row execute function public.after_doc_version();
+
+-- 잠금: "내가 고치는 중" 표시. 업무를 요청한 사람·관리자는 남의 잠금도 풀 수 있다.
+create function public.set_doc_lock(p_doc uuid, p_lock boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare d public.task_docs; t public.tasks;
+begin
+  select * into d from public.task_docs where id = p_doc for update;
+  if not found or not public.can_see_task(d.task_id) then raise exception '문서를 찾을 수 없어요.'; end if;
+  select * into t from public.tasks where id = d.task_id;
+  if p_lock then
+    if d.locked_by is not null and d.locked_by <> auth.uid() then
+      raise exception '%님이 이미 고치는 중이에요.', public.display_name(d.locked_by);
+    end if;
+    update public.task_docs set locked_by = auth.uid(), locked_at = now() where id = p_doc;
+  else
+    if d.locked_by is not null and d.locked_by <> auth.uid()
+       and auth.uid() is distinct from t.created_by and not public.is_admin() then
+      raise exception '잠근 사람이나 업무를 요청한 사람만 풀 수 있어요.';
+    end if;
+    update public.task_docs set locked_by = null, locked_at = null where id = p_doc;
+  end if;
+end $$;
+
+alter table public.task_docs enable row level security;
+alter table public.task_doc_versions enable row level security;
+create policy see on public.task_docs for select to authenticated using (public.can_see_task(task_id));
+create policy add on public.task_docs for insert to authenticated with check (public.can_see_task(task_id));
+create policy remove on public.task_docs for delete to authenticated
+  using (public.can_see_task(task_id) and (created_by = auth.uid() or public.is_admin()
+         or exists (select 1 from public.tasks k where k.id = task_id and k.created_by = auth.uid())));
+create policy see on public.task_doc_versions for select to authenticated using (public.can_see_task(task_id));
+create policy add on public.task_doc_versions for insert to authenticated
+  with check (exists (select 1 from public.task_docs d where d.id = doc_id and public.can_see_task(d.task_id)));
+
+revoke all on public.task_docs, public.task_doc_versions from anon, authenticated;
+grant select, insert, delete on public.task_docs to authenticated;
+grant select, insert on public.task_doc_versions to authenticated;
+revoke execute on function public.before_task_doc(), public.before_doc_version(), public.after_doc_version() from public, anon, authenticated;
+revoke execute on function public.set_doc_lock(uuid, boolean) from public, anon;
+grant execute on function public.set_doc_lock(uuid, boolean) to authenticated;
+
+-- 파일: task-files/<업무 id>/... 는 그 업무를 볼 수 있는 사람만
+create function public.can_see_task_text(t text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.tasks k where k.id::text = t and public.can_see_task(k.id));
+$$;
+revoke execute on function public.can_see_task_text(text) from public, anon;
+grant execute on function public.can_see_task_text(text) to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('task-files', 'task-files', false, 52428800)
+on conflict (id) do update set public = false, file_size_limit = 52428800;
+create policy "task files read" on storage.objects for select to authenticated
+  using (bucket_id = 'task-files' and public.can_see_task_text((storage.foldername(name))[1]));
+create policy "task files upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'task-files' and public.can_see_task_text((storage.foldername(name))[1]));
+
+alter publication supabase_realtime add table public.task_docs, public.task_doc_versions;

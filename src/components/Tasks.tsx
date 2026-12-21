@@ -4,6 +4,7 @@ import { useApprovedPeople, useStore } from '../store';
 import { go } from '../router';
 import type { Priority, Profile, Task, TaskActivity, TaskComment, TaskStatus } from '../types';
 import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
+import { TaskDocs } from './TaskDocs';
 import {
   displayName,
   dueInfo,
@@ -310,6 +311,7 @@ const ACT_LABEL: Record<string, string> = {
   status: '단계를 바꿨어요',
   due: '마감을 바꿨어요',
   priority: '중요도를 바꿨어요',
+  file: '문서를 올렸어요',
 };
 
 export function TaskDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -471,6 +473,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
               </button>
             ))}
           </div>
+
+          <TaskDocs task={t} onChange={load} />
 
           <h3 className="sub-h">댓글·기록</h3>
           <ul className="timeline">

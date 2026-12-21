@@ -86,6 +86,33 @@ export interface TaskActivity {
   created_at: string;
 }
 
+export interface TaskDocVersion {
+  id: string;
+  doc_id: string;
+  task_id: string;
+  version: number;
+  file_path: string;
+  file_name: string;
+  file_type: string;
+  file_size: number;
+  note: string;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export interface TaskDoc {
+  id: string;
+  task_id: string;
+  title: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  latest_version: number;
+  locked_by: string | null;
+  locked_at: string | null;
+  task_doc_versions: TaskDocVersion[];
+}
+
 export interface Notice {
   id: string;
   room_id: string;

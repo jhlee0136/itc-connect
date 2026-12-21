@@ -18,6 +18,7 @@ const ICON: Record<string, string> = {
   task_done: 'check',
   task_returned: 'task',
   task_comment: 'chat',
+  task_file: 'file',
   task_due: 'clock',
   task_due_changed: 'clock',
   event: 'calendar',
