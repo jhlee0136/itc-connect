@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase, errText } from '../supabase';
+import { useStore } from '../store';
+import { go } from '../router';
+import type { EventRow, Rsvp, Task } from '../types';
+import { Avatar, Empty, Icon, Modal, Spinner } from '../ui';
+import { clock, dateTime, dayLabel, displayName, fromLocalInput, sameDay, toLocalInput } from '../util';
+
+type Ev = EventRow & { event_rsvps: Rsvp[] };
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+export default function CalendarPage({ openId }: { openId?: string }) {
+  const { me, rooms } = useStore();
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [picked, setPicked] = useState(() => new Date());
+  const [events, setEvents] = useState<Ev[] | null>(null);
+  const [dues, setDues] = useState<Task[]>([]);
+  const [creating, setCreating] = useState(false);
+
+  const start = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
+  const end = new Date(start);
+  end.setDate(start.getDate() + 42);
+
+  const load = useCallback(async () => {
+    const [{ data: ev }, { data: ts }] = await Promise.all([
+      supabase
+        .from('events')
+        .select('*, event_rsvps(event_id, user_id, status)')
+        .gte('starts_at', start.toISOString())
+        .lt('starts_at', end.toISOString())
+        .order('starts_at'),
+      supabase
+        .from('tasks')
+        .select('*')
+        .eq('assignee_id', me.id)
+        .neq('status', 'done')
+        .gte('due_at', start.toISOString())
+        .lt('due_at', end.toISOString()),
+    ]);
+    setEvents((ev as Ev[]) ?? []);
+    setDues((ts as Task[]) ?? []);
+  }, [start.getTime(), me.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    load();
+    const ch = supabase
+      .channel('calendar')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_rsvps' }, load)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [load]);
+
+  const days = Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return d;
+  });
+  const onDay = (d: Date) => (events ?? []).filter((e) => sameDay(new Date(e.starts_at), d));
+  const dueOn = (d: Date) => dues.filter((t) => t.due_at && sameDay(new Date(t.due_at), d));
+  const selected = onDay(picked);
+  const selectedDue = dueOn(picked);
+  const today = new Date();
+  const opened = useMemo(() => events?.find((e) => e.id === openId), [events, openId]);
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>일정</h1>
+        <button type="button" className="primary" onClick={() => setCreating(true)}>
+          <Icon name="plus" size={18} /> 일정 추가
+        </button>
+      </header>
+      <div className="cal-wrap">
+        <section className="cal">
+          <div className="cal-nav">
+            <button type="button" className="icon-btn" aria-label="이전 달" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+              <Icon name="back" />
+            </button>
+            <h2>
+              {month.getFullYear()}년 {month.getMonth() + 1}월
+            </h2>
+            <button
+              type="button"
+              className="icon-btn flip"
+              aria-label="다음 달"
+              onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            >
+              <Icon name="back" />
+            </button>
+            <button
+              type="button"
+              className="ghost sm"
+              onClick={() => {
+                setMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                setPicked(today);
+              }}
+            >
+              오늘
+            </button>
+          </div>
+          <div className="cal-grid">
+            {WEEK.map((w, i) => (
+              <div key={w} className={'cal-w' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>
+                {w}
+              </div>
+            ))}
+            {days.map((d) => {
+              const evs = onDay(d);
+              const ds = dueOn(d);
+              return (
+                <button
+                  type="button"
+                  key={d.toISOString()}
+                  className={
+                    'cal-d' +
+                    (d.getMonth() !== month.getMonth() ? ' out' : '') +
+                    (sameDay(d, today) ? ' today' : '') +
+                    (sameDay(d, picked) ? ' on' : '') +
+                    (d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : '')
+                  }
+                  onClick={() => setPicked(d)}
+                >
+                  <span className="cal-n">{d.getDate()}</span>
+                  <span className="cal-items">
+                    {evs.slice(0, 2).map((e) => (
+                      <span key={e.id} className={'cal-chip' + (e.room_id ? '' : ' personal')}>
+                        {e.title}
+                      </span>
+                    ))}
+                    {ds.length > 0 && <span className="cal-chip due">마감 {ds.length}</span>}
+                    {evs.length > 2 && <span className="muted small">+{evs.length - 2}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+        <section className="cal-side">
+          <h3>{dayLabel(picked)}</h3>
+          {!events && <Spinner />}
+          {events && selected.length === 0 && selectedDue.length === 0 && <p className="muted">일정이 없어요.</p>}
+          <ul className="card-list">
+            {selectedDue.map((t) => (
+              <li key={t.id}>
+                <button type="button" className="card due-card" onClick={() => go('task/' + t.id)}>
+                  <span className="tag p-urgent">업무 마감</span> <strong>{t.title}</strong>
+                  <small className="muted block">{clock(new Date(t.due_at!))}</small>
+                </button>
+              </li>
+            ))}
+            {selected.map((e) => (
+              <li key={e.id}>
+                <EventCard e={e} roomName={rooms.find((r) => r.id === e.room_id)?.name} onChanged={load} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      {creating && (
+        <EventForm
+          date={picked}
+          onClose={() => setCreating(false)}
+          onDone={(d) => {
+            setPicked(d);
+            setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+            load();
+          }}
+        />
+      )}
+      {openId && (
+        <Modal title="일정" onClose={() => go('calendar')}>
+          {opened ? <EventCard e={opened} roomName={rooms.find((r) => r.id === opened.room_id)?.name} onChanged={load} /> : <EventLoader id={openId} />}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function EventLoader({ id }: { id: string }) {
+  const { rooms } = useStore();
+  const [e, setE] = useState<Ev | null | undefined>(undefined);
+  const load = useCallback(() => {
+    supabase
+      .from('events')
+      .select('*, event_rsvps(event_id, user_id, status)')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => setE(data as Ev | null));
+  }, [id]);
+  useEffect(load, [load]);
+  if (e === undefined) return <Spinner />;
+  if (!e) return <Empty icon="calendar" title="볼 수 없는 일정이에요" />;
+  return <EventCard e={e} roomName={rooms.find((r) => r.id === e.room_id)?.name} onChanged={load} />;
+}
+
+function EventCard({ e, roomName, onChanged }: { e: Ev; roomName?: string; onChanged: () => void }) {
+  const { me, person, toast } = useStore();
+  const mine = e.event_rsvps.find((r) => r.user_id === me.id)?.status;
+  const yes = e.event_rsvps.filter((r) => r.status === 'yes');
+  const rsvp = async (status: Rsvp['status']) => {
+    const { error } =
+      mine === status
+        ? await supabase.from('event_rsvps').delete().match({ event_id: e.id, user_id: me.id })
+        : await supabase.from('event_rsvps').upsert({ event_id: e.id, user_id: me.id, status });
+    if (error) return toast(errText(error));
+    onChanged();
+  };
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="grow">
+          <strong>{e.title}</strong>
+          <small className="muted block">
+            {dateTime(e.starts_at)}
+            {e.ends_at && ` ~ ${clock(new Date(e.ends_at))}`}
+            {e.location && ` · ${e.location}`}
+          </small>
+        </span>
+        <span className="tag">{roomName ?? '개인'}</span>
+      </div>
+      {e.description && <p className="pre">{e.description}</p>}
+      {e.room_id && (
+        <>
+          <div className="row wrap">
+            {(
+              [
+                ['yes', '참석'],
+                ['maybe', '미정'],
+                ['no', '불참'],
+              ] as [Rsvp['status'], string][]
+            ).map(([s, label]) => (
+              <button key={s} type="button" className={'chip' + (mine === s ? ' on' : '')} onClick={() => rsvp(s)}>
+                {label} {e.event_rsvps.filter((r) => r.status === s).length}
+              </button>
+            ))}
+          </div>
+          {yes.length > 0 && (
+            <div className="avatars" title={yes.map((r) => displayName(person(r.user_id))).join(', ')}>
+              {yes.slice(0, 8).map((r) => (
+                <Avatar key={r.user_id} p={person(r.user_id)} size={24} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <small className="muted">
+        {displayName(person(e.created_by))}님이 등록 · 참석·미정으로 표시하면 1시간 전에 알려 줘요
+      </small>
+      {e.created_by === me.id && (
+        <div className="row end">
+          <button
+            type="button"
+            className="link small danger"
+            onClick={async () => {
+              if (!window.confirm('이 일정을 지울까요?')) return;
+              const { error } = await supabase.from('events').delete().eq('id', e.id);
+              if (error) return toast(errText(error));
+              onChanged();
+            }}
+          >
+            삭제
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EventForm({ date, onClose, onDone }: { date: Date; onClose: () => void; onDone: (d: Date) => void }) {
+  const { me, rooms } = useStore();
+  const base = new Date(date);
+  base.setHours(10, 0, 0, 0);
+  const [title, setTitle] = useState('');
+  const [room, setRoom] = useState('');
+  const [startsAt, setStartsAt] = useState(toLocalInput(base.toISOString()));
+  const [endsAt, setEndsAt] = useState('');
+  const [location, setLocation] = useState('');
+  const [desc, setDesc] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <Modal
+      title="일정 추가"
+      onClose={onClose}
+      footer={
+        <>
+          {err && <p className="error grow">{err}</p>}
+          <button type="button" className="ghost" onClick={onClose}>
+            취소
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={!title.trim() || !startsAt}
+            onClick={async () => {
+              const s = fromLocalInput(startsAt)!;
+              const { error } = await supabase.from('events').insert({
+                title: title.trim(),
+                room_id: room || null,
+                created_by: me.id,
+                starts_at: s,
+                ends_at: fromLocalInput(endsAt),
+                location: location.trim() || null,
+                description: desc.trim(),
+              });
+              if (error) return setErr(errText(error));
+              onDone(new Date(s));
+              onClose();
+            }}
+          >
+            추가
+          </button>
+        </>
+      }
+    >
+      <label className="field">
+        <span>제목</span>
+        <input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} autoFocus />
+      </label>
+      <label className="field">
+        <span>공유할 방</span>
+        <select value={room} onChange={(e) => setRoom(e.target.value)}>
+          <option value="">개인 일정 (나만 봄)</option>
+          {rooms
+            .filter((r) => r.kind === 'group')
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+        </select>
+      </label>
+      <div className="grid2">
+        <label className="field">
+          <span>시작</span>
+          <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>끝 (선택)</span>
+          <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+        </label>
+      </div>
+      <label className="field">
+        <span>장소 (선택)</span>
+        <input value={location} maxLength={100} onChange={(e) => setLocation(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>메모 (선택)</span>
+        <textarea rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} />
+      </label>
+      {room && <p className="hint">방 멤버 모두에게 알림이 가요.</p>}
+    </Modal>
+  );
+}

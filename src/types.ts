@@ -1,0 +1,157 @@
+export type Status = 'pending' | 'approved' | 'rejected' | 'suspended';
+
+export interface Profile {
+  id: string;
+  email: string;
+  name: string;
+  avatar_url: string | null;
+  department: string | null;
+  title: string | null;
+  phone_ext: string | null;
+  status: Status;
+  role: 'member' | 'admin';
+  created_at: string;
+}
+
+export interface RoomRow {
+  id: string;
+  kind: 'group' | 'dm';
+  name: string;
+  description: string | null;
+  is_public: boolean;
+  last_message_at: string | null;
+  last_message_preview: string | null;
+  unread: number;
+  muted: boolean;
+  member_count: number;
+  dm_user: { id: string; name: string; avatar_url: string | null; department: string | null } | null;
+  my_role: 'owner' | 'member';
+}
+
+export interface Message {
+  id: string;
+  room_id: string;
+  sender_id: string | null;
+  parent_id: string | null;
+  body: string;
+  file_path: string | null;
+  file_name: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  reply_count: number;
+  last_reply_at: string | null;
+  edited_at: string | null;
+  created_at: string;
+}
+
+export interface Reaction {
+  message_id: string;
+  user_id: string;
+  emoji: string;
+}
+
+export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
+export type Priority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface Task {
+  id: string;
+  room_id: string | null;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: Priority;
+  assignee_id: string | null;
+  created_by: string | null;
+  due_at: string | null;
+  source_message_id: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskComment {
+  id: string;
+  task_id: string;
+  author_id: string | null;
+  body: string;
+  created_at: string;
+}
+
+export interface TaskActivity {
+  id: number;
+  task_id: string;
+  actor_id: string | null;
+  kind: string;
+  detail: string | null;
+  created_at: string;
+}
+
+export interface Notice {
+  id: string;
+  room_id: string;
+  author_id: string | null;
+  title: string;
+  body: string;
+  created_at: string;
+}
+
+export interface Poll {
+  id: string;
+  room_id: string;
+  created_by: string | null;
+  question: string;
+  multiple: boolean;
+  closes_at: string | null;
+  closed: boolean;
+  created_at: string;
+}
+
+export interface PollOption {
+  id: string;
+  poll_id: string;
+  label: string;
+  position: number;
+}
+
+export interface EventRow {
+  id: string;
+  room_id: string | null;
+  created_by: string | null;
+  title: string;
+  description: string;
+  location: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  created_at: string;
+}
+
+export interface Rsvp {
+  event_id: string;
+  user_id: string;
+  status: 'yes' | 'maybe' | 'no';
+}
+
+export interface LunchGroup {
+  id: string;
+  created_by: string;
+  place_name: string;
+  place_id: string | null;
+  place_address: string | null;
+  place_url: string | null;
+  note: string;
+  meet_at: string;
+  max_members: number;
+  created_at: string;
+}
+
+export interface Noti {
+  id: number;
+  user_id: string;
+  actor_id: string | null;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+}
