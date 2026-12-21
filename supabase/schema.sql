@@ -571,6 +571,7 @@ begin
       from public.room_members m
      where m.room_id = new.room_id and m.user_id <> new.sender_id and not m.muted
        and not (m.user_id = any(mentioned));
+    targets := public.awake_users(targets);  -- 업무 시간 외 알림 끄기 (v2.11, 파일 아래쪽 정의)
     if cardinality(targets) > 0 then
       perform public.send_push(targets,
         case when r.kind = 'dm' then who else r.name end,
@@ -1141,3 +1142,33 @@ create policy "task files upload" on storage.objects for insert to authenticated
   with check (bucket_id = 'task-files' and public.can_see_task_text((storage.foldername(name))[1]));
 
 alter publication supabase_realtime add table public.task_docs, public.task_doc_versions;
+
+-- ───────────────────────── 업무 시간 외 알림 (v2.11) ─────────────────────────
+-- 한국 시각 08:00~19:00 밖에는 '업무 시간 외 알림 끄기'를 켠 사람에게 대화 푸시를 보내지 않는다.
+-- (일반 메시지·멘션·스레드 답장. 메시지와 알림함 기록은 그대로 남는다)
+alter table public.profiles add column if not exists quiet_after_hours boolean not null default true;
+grant update (quiet_after_hours) on public.profiles to authenticated;
+
+create or replace function public.is_work_hours(t timestamptz default now()) returns boolean
+language sql stable set search_path = '' as $$
+  select (t at time zone 'Asia/Seoul')::time >= time '08:00' and (t at time zone 'Asia/Seoul')::time < time '19:00';
+$$;
+
+create or replace function public.awake_users(p_users uuid[]) returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select case when public.is_work_hours() then p_users
+    else coalesce((select array_agg(p.id) from public.profiles p where p.id = any(p_users) and not p.quiet_after_hours), '{}') end;
+$$;
+revoke execute on function public.awake_users(uuid[]) from public, anon, authenticated;
+
+create or replace function public.on_notification() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare targets uuid[] := array[new.user_id];
+begin
+  if new.type in ('mention', 'reply') then targets := public.awake_users(targets); end if;
+  if cardinality(targets) > 0 then
+    perform public.send_push(targets, new.title, new.body, new.link);
+  end if;
+  return new;
+end $$;
+-- after_message: 일반 메시지 푸시 대상(targets)을 보내기 전에 public.awake_users(targets) 로 거른다 (위 정의에 반영)

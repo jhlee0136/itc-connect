@@ -8,6 +8,8 @@ export interface Profile {
   department: string | null;
   title: string | null;
   phone_ext: string | null;
+  /** 업무 시간(08~19시) 밖에는 대화 푸시를 받지 않음 */
+  quiet_after_hours: boolean;
   status: Status;
   role: 'member' | 'admin';
   created_at: string;

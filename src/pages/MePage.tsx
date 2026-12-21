@@ -69,6 +69,22 @@ export default function MePage() {
       <section className="settings-block">
         <p className="field-label">알림</p>
         <PushSetting />
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={me.quiet_after_hours}
+            onChange={async (e) => {
+              const { data, error } = await supabase.from('profiles').update({ quiet_after_hours: e.target.checked }).eq('id', me.id).select().single();
+              if (error) return toast(errText(error));
+              setMe(data as Profile);
+              toast(e.target.checked ? '업무 시간 외에는 대화 알림을 보내지 않아요.' : '언제든 대화 알림을 받아요.');
+            }}
+          />
+          <span>
+            업무 시간 외 대화 알림 끄기
+            <small className="muted">08:00~19:00 밖에는 대화·멘션·답장 푸시를 받지 않아요. 메시지와 알림함 기록은 그대로 남아요.</small>
+          </span>
+        </label>
       </section>
 
       <section className="settings-block">

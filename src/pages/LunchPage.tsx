@@ -373,14 +373,14 @@ function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose:
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
-      <div className="row wrap quick-days">
+      <div className="quick-days">
         {[0, 1, 2, 3, 4, 5, 6].map((n) => {
           const d = new Date();
           d.setDate(d.getDate() + n);
           const v = ymd(d);
           return (
             <button key={v} type="button" className={'chip' + (date === v ? ' on' : '')} onClick={() => setDate(v)}>
-              {n === 0 ? '오늘' : n === 1 ? '내일' : `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`}
+              {n === 0 ? '오늘' : n === 1 ? '내일' : `${d.getDate()}일(${WEEK[d.getDay()]})`}
             </button>
           );
         })}

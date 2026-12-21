@@ -108,3 +108,23 @@ export function displayName(p: { name?: string | null; email?: string | null } |
   if (!p) return '알 수 없음';
   return p.name || p.email?.split('@')[0] || '이름 없음';
 }
+
+// ── 업무 시간 (한국 시각 08:00~19:00) ──────────────────────
+const seoulParts = (d = new Date()) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  ) as Record<string, string>;
+
+/** 지금이 업무 시간(08:00 이상 19:00 미만)인가 */
+export function isWorkHours(d = new Date()) {
+  const h = Number(seoulParts(d).hour);
+  return h >= 8 && h < 19;
+}
+
+/** 한국 날짜 'YYYY-MM-DD' */
+export function seoulDate(d = new Date()) {
+  const p = seoulParts(d);
+  return `${p.year}-${p.month}-${p.day}`;
+}

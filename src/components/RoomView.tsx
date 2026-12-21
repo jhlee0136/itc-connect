@@ -3,8 +3,8 @@ import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
 import { go } from '../router';
 import type { Message, Notice, Profile, Reaction } from '../types';
-import { Avatar, Body, Empty, Icon, MentionInput, Spinner, useMentionText } from '../ui';
-import { clock, dayLabel, displayName, fileSize, isImage, MENTION_RE, plainText, sameDay, shortTime } from '../util';
+import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
+import { clock, dayLabel, displayName, fileSize, isImage, isWorkHours, MENTION_RE, plainText, sameDay, seoulDate, shortTime } from '../util';
 import { downloadFile, uploadToRoom, useFileUrl } from '../files';
 import { roomTitle } from '../pages/ChatPage';
 import { NoticesPanel, PollsPanel, MembersPanel } from './RoomPanels';
@@ -583,7 +583,23 @@ function Composer({
     onSent?.(data as Message);
   };
 
-  const send = async () => {
+  // 업무 시간 밖에 보낼 때는 하루 한 번 확인을 받는다
+  const [ask, setAsk] = useState<(() => void) | null>(null);
+  const guard = (go: () => void) => {
+    const key = 'itc-afterhours-ok:' + me.id;
+    if (isWorkHours() || localStorage.getItem(key) === seoulDate()) return go();
+    setAsk(() => () => {
+      localStorage.setItem(key, seoulDate());
+      setAsk(null);
+      go();
+    });
+  };
+
+  const send = () => {
+    if (!state.encode() || busy) return;
+    guard(sendNow);
+  };
+  const sendNow = async () => {
     const body = state.encode();
     if (!body || busy) return;
     setBusy(true);
@@ -597,7 +613,11 @@ function Composer({
     }
   };
 
-  const sendFiles = async (files: FileList | File[]) => {
+  const sendFiles = (files: FileList | File[]) => {
+    const list = Array.from(files);
+    guard(() => sendFilesNow(list));
+  };
+  const sendFilesNow = async (files: File[]) => {
     setBusy(true);
     try {
       for (const f of Array.from(files)) await insert({ body: '', ...(await uploadToRoom(roomId, f)) });
@@ -652,6 +672,28 @@ function Composer({
       <button type="button" className="icon-btn primary" onClick={send} disabled={busy || !state.text.trim()} aria-label="보내기">
         {busy ? <span className="spinner sm" /> : <Icon name="send" />}
       </button>
+      {ask && (
+        <Modal
+          title="업무 시간이 지났어요"
+          onClose={() => setAsk(null)}
+          footer={
+            <>
+              <button type="button" className="ghost" onClick={() => setAsk(null)}>
+                취소
+              </button>
+              <button type="button" className="primary" onClick={ask} autoFocus>
+                확인하고 보내기
+              </button>
+            </>
+          }
+        >
+          <p>지금은 업무 시간(08:00~19:00)이 아니에요.</p>
+          <p className="muted">
+            업무 시간 외 알림을 꺼 둔 분은 알림을 받지 못할 수 있어요. 메시지는 그대로 전달되고, 받는 분이 앱을 열면 볼 수 있어요.
+          </p>
+          <p className="muted small">확인하면 오늘은 다시 묻지 않아요.</p>
+        </Modal>
+      )}
     </div>
   );
 }
