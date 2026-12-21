@@ -8,7 +8,7 @@ import { downloadFile, MAX_FILE, uploadToTask } from '../files';
 import { DocPreview, previewKind } from './DocPreview';
 
 /** 업무 문서: 받아서 고치고 수정본으로 올리면 판이 쌓인다. 고치는 동안은 잠가서 겹치지 않게 한다. */
-export function TaskDocs({ task, onChange }: { task: Task; onChange?: () => void }) {
+export function TaskDocs({ task, onChange, readOnly }: { task: Task; onChange?: () => void; readOnly?: boolean }) {
   const { me, person, toast } = useStore();
   const [docs, setDocs] = useState<TaskDoc[]>([]);
   const [pending, setPending] = useState<{ file: File; doc?: TaskDoc } | null>(null);
@@ -45,7 +45,7 @@ export function TaskDocs({ task, onChange }: { task: Task; onChange?: () => void
   }, [task.id, load, reload]);
 
   const pick = (file: File | undefined, doc?: TaskDoc) => {
-    if (!file) return;
+    if (!file || readOnly) return;
     if (file.size > MAX_FILE) return toast('50MB 이하 파일만 올릴 수 있어요.');
     setPending({ file, doc });
   };
@@ -66,9 +66,11 @@ export function TaskDocs({ task, onChange }: { task: Task; onChange?: () => void
     >
       <div className="docs-head">
         <h3 className="sub-h">문서 {docs.length > 0 && <span className="muted">{docs.length}</span>}</h3>
-        <button type="button" className="ghost sm" onClick={() => newInput.current?.click()}>
-          <Icon name="clip" size={16} /> 문서 올리기
-        </button>
+        {!readOnly && (
+          <button type="button" className="ghost sm" onClick={() => newInput.current?.click()}>
+            <Icon name="clip" size={16} /> 문서 올리기
+          </button>
+        )}
         <input
           ref={newInput}
           type="file"
@@ -81,12 +83,13 @@ export function TaskDocs({ task, onChange }: { task: Task; onChange?: () => void
       </div>
       {docs.length === 0 ? (
         <p className="muted small">
-          hwp·hwpx·PDF·엑셀 등을 올려 두면 함께 고칠 수 있어요. 받아서 고친 뒤 '수정본 올리기'로 올리면 판 번호와 올린 사람이 남아요.
+          {readOnly ? '올린 문서가 없어요.' : null}
+          {!readOnly && "hwp·hwpx·PDF·엑셀 등을 올려 두면 함께 고칠 수 있어요. 받아서 고친 뒤 '수정본 올리기'로 올리면 판 번호와 올린 사람이 남아요."}
         </p>
       ) : (
         <ul className="doc-list">
           {docs.map((d) => (
-            <DocCard key={d.id} d={d} task={task} meId={me.id} isAdmin={me.role === 'admin'} person={person} onUpload={(f) => pick(f, d)} onChanged={load} />
+            <DocCard key={d.id} readOnly={readOnly} d={d} task={task} meId={me.id} isAdmin={me.role === 'admin'} person={person} onUpload={(f) => pick(f, d)} onChanged={load} />
           ))}
         </ul>
       )}
@@ -103,7 +106,9 @@ function DocCard({
   person,
   onUpload,
   onChanged,
+  readOnly,
 }: {
+  readOnly?: boolean;
   d: TaskDoc;
   task: Task;
   meId: string;
@@ -169,14 +174,16 @@ function DocCard({
             <Icon name="download" size={14} /> 최신본 받기
           </button>
         )}
-        {!d.locked_by && (
+        {!d.locked_by && !readOnly && (
           <button type="button" className="ghost sm" onClick={() => lock(true)} title="다른 사람이 같은 문서를 동시에 고치지 않게 표시해요">
             <Icon name="edit" size={14} /> 고치기 시작
           </button>
         )}
-        <button type="button" className="ghost sm" disabled={lockedByOther} onClick={() => input.current?.click()}>
-          <Icon name="clip" size={14} /> 수정본 올리기
-        </button>
+        {!readOnly && (
+          <button type="button" className="ghost sm" disabled={lockedByOther} onClick={() => input.current?.click()}>
+            <Icon name="clip" size={14} /> 수정본 올리기
+          </button>
+        )}
         {(lockedByMe || canForceUnlock) && (
           <button type="button" className="ghost sm" onClick={() => lock(false)}>
             {lockedByMe ? '그만 고치기' : '잠금 풀기'}

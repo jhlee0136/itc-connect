@@ -17,7 +17,7 @@ export interface CheckItem {
 }
 
 /** 업무 안의 세부 할 일. 누구나(업무를 볼 수 있는 사람) 추가·체크·순서 변경·삭제 */
-export function TaskChecklist({ taskId }: { taskId: string }) {
+export function TaskChecklist({ taskId, readOnly }: { taskId: string; readOnly?: boolean }) {
   const { person, toast } = useStore();
   const [items, setItems] = useState<CheckItem[]>([]);
   const [text, setText] = useState('');
@@ -95,6 +95,7 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
   const done = items.filter((x) => x.done).length;
   const pct = items.length ? Math.round((done / items.length) * 100) : 0;
   const list = hideDone ? items.filter((x) => !x.done) : items;
+  if (readOnly && items.length === 0) return null;
 
   return (
     <section className="checklist">
@@ -118,8 +119,8 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
           const i = items.indexOf(it);
           return (
             <li key={it.id} className={it.done ? 'done' : ''}>
-              <input type="checkbox" checked={it.done} onChange={() => toggle(it)} aria-label={it.body} />
-              {editId === it.id ? (
+              <input type="checkbox" checked={it.done} disabled={readOnly} onChange={() => toggle(it)} aria-label={it.body} />
+              {editId === it.id && !readOnly ? (
                 <input
                   className="check-edit"
                   value={editText}
@@ -139,6 +140,7 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
                 <span
                   className="check-body"
                   onDoubleClick={() => {
+                    if (readOnly) return;
                     setEditId(it.id);
                     setEditText(it.body);
                   }}
@@ -152,7 +154,7 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
                   )}
                 </span>
               )}
-              <span className="check-tools">
+              {!readOnly && <span className="check-tools">
                 <button type="button" className="icon-btn xs" aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)}>
                   ↑
                 </button>
@@ -173,12 +175,12 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
                 <button type="button" className="icon-btn xs" aria-label="지우기" onClick={() => run(supabase.from('task_checklist').delete().eq('id', it.id))}>
                   <Icon name="trash" size={13} />
                 </button>
-              </span>
+              </span>}
             </li>
           );
         })}
       </ul>
-      <form
+      {!readOnly && <form
         className="check-add"
         onSubmit={(e) => {
           e.preventDefault();
@@ -204,7 +206,7 @@ export function TaskChecklist({ taskId }: { taskId: string }) {
         <button type="submit" className="ghost sm" disabled={!text.trim()}>
           추가
         </button>
-      </form>
+      </form>}
     </section>
   );
 }

@@ -530,7 +530,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
             <>
               <h2 className="task-h">
                 {t.title}
-                <button
+                {canEdit && <button
                   type="button"
                   className="icon-btn sm"
                   aria-label="제목·내용 수정"
@@ -541,7 +541,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
                   }}
                 >
                   <Icon name="edit" size={16} />
-                </button>
+                </button>}
               </h2>
               {t.description ? <p className="pre">{t.description}</p> : <p className="muted">내용 없음</p>}
             </>
@@ -557,9 +557,9 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
             ))}
           </div>
 
-          <TaskChecklist taskId={t.id} />
+          <TaskChecklist taskId={t.id} readOnly={!canEdit} />
 
-          <TaskDocs task={t} onChange={load} />
+          <TaskDocs task={t} onChange={load} readOnly={!canEdit} />
 
           <div className="tl-head">
             <h3 className="sub-h">댓글·기록</h3>
@@ -633,6 +633,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
         <aside className="task-side">
           {!canEdit && <p className="hint">참조로 받은 업무예요. 읽기와 댓글만 할 수 있어요.</p>}
           <TaskWatchers task={t} canEdit={canEdit} />
+          <fieldset className="plain-fieldset" disabled={!canEdit}>
           <label className="field">
             <span>단계</span>
             <select value={side.status} onChange={(e) => edit({ status: e.target.value as TaskStatus })}>
@@ -669,7 +670,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
               ))}
             </select>
           </label>
-          <div className={'side-save' + (dirty ? ' on' : '')}>
+          </fieldset>
+          {canEdit && <div className={'side-save' + (dirty ? ' on' : '')}>
             {dirty ? <small className="hint-text">바뀐 내용이 있어요. 저장을 눌러야 반영돼요.</small> : <small className="muted">고친 뒤 저장을 누르세요.</small>}
             <div className="row">
               <button type="button" className="ghost sm" disabled={!dirty || saving} onClick={() => setDraft(null)}>
@@ -679,7 +681,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
                 {saving ? '저장 중…' : '저장'}
               </button>
             </div>
-          </div>
+          </div>}
           <dl className="facts">
             <dt>요청한 사람</dt>
             <dd>
