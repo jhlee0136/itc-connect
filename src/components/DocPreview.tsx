@@ -78,6 +78,7 @@ export function DocPreview({
             if (!alive) return;
             const v = new Viewer(el, buf, { type: 'array' });
             cleanup = () => v.distory();
+            fixHwpPages(el, v);
           } else {
             const made = await renderHwpx(el, buf);
             urls.push(...made);
@@ -145,6 +146,31 @@ export function DocPreview({
       </div>
     </div>
   );
+}
+
+// ── hwp: hwp.js 는 용지 방향(가로)을 무시하고 늘 세로 폭으로 그린다 ──────────────
+// 가로 용지는 폭·높이를 바꾸고, 그래도 내용(표 등)이 넘치면 쪽 폭을 내용에 맞춰 넓힌다.
+function fixHwpPages(root: HTMLElement, viewer: unknown) {
+  const sections: { orientation?: number }[] =
+    (viewer as { hwpDocument?: { sections?: { orientation?: number }[] } }).hwpDocument?.sections ?? [];
+  const pages = Array.from(root.querySelectorAll<HTMLElement>('[data-page-number]')).filter((p) => !p.classList.contains('hwpjs-observer'));
+  pages.forEach((page, i) => {
+    const sec = sections[i] ?? sections[sections.length - 1];
+    if (sec?.orientation === 1) {
+      const { width, height } = page.style;
+      if (parseFloat(width) < parseFloat(height)) {
+        page.style.width = height;
+        page.style.height = width;
+      }
+    }
+    page.style.minHeight = page.style.height;
+    page.style.height = 'auto';
+    if (page.scrollWidth > page.clientWidth + 1) {
+      // 쪽은 content-box: 폭 = 내용이 끝나는 곳 - 왼쪽 여백 (오른쪽 여백은 그대로 더해진다)
+      const padL = parseFloat(getComputedStyle(page).paddingLeft) || 0;
+      page.style.width = page.scrollWidth - padL + 'px';
+    }
+  });
 }
 
 // ── hwpx: 압축 안의 본문 XML 을 읽어 문단·표·그림만 간단히 그린다 ──────────────
