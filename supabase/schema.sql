@@ -1205,3 +1205,7 @@ create table if not exists public.lunch_votes (
 -- ───────────────────────── 부서 참조·관리자 부서 변경 (v2.15) ─────────────────────────
 -- set_member_department(p_user, p_department): 관리자만. task_watch_depts(task_id, department): 부서명으로 연결,
 -- can_view_task·task_watcher_ids 가 그 부서(profiles.department 일치) 사람을 포함. (정의 전체: 마이그레이션 itc_v2_15_dept_watch)
+
+-- ───────────────────────── 일정 수정 (v2.16) ─────────────────────────
+-- events edit 정책: 등록한 사람만, 옮기는 방은 내가 멤버인 방만. before_event_update: id·등록자 보호, 시작 시각이 바뀌면 reminded_at 초기화.
+-- (정의 전체: 마이그레이션 itc_v2_16_event_edit)

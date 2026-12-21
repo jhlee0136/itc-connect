@@ -2482,3 +2482,6 @@ small {
 .dept-btn:hover { text-decoration: underline; }
 .dept-edit { display: flex; gap: 6px; margin-top: 4px; align-items: center; }
 .dept-edit input { flex: 1; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--brand); border-radius: 6px; font: inherit; }
+.cal-chip, .card.editable { user-select: none; }
+.card.editable { cursor: default; }
+.card.editable:hover { border-color: var(--brand); }

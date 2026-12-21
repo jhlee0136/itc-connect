@@ -19,6 +19,13 @@ export default function CalendarPage({ openId }: { openId?: string }) {
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [dues, setDues] = useState<Task[]>([]);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Ev | null>(null);
+  const { toast } = useStore();
+  // 더블클릭: 내가 등록한 일정은 수정 창, 아니면 안내
+  const tryEdit = (e: Ev) => {
+    if (e.created_by !== me.id) return toast('일정은 등록한 사람만 고칠 수 있어요.');
+    setEditing(e);
+  };
 
   const start = new Date(month.getFullYear(), month.getMonth(), 1 - month.getDay());
   const end = new Date(start);
@@ -129,7 +136,16 @@ export default function CalendarPage({ openId }: { openId?: string }) {
                   <span className="cal-n">{d.getDate()}</span>
                   <span className="cal-items">
                     {evs.slice(0, 2).map((e) => (
-                      <span key={e.id} className={'cal-chip' + (e.room_id ? '' : ' personal')}>
+                      <span
+                        key={e.id}
+                        className={'cal-chip' + (e.room_id ? '' : ' personal')}
+                        title={e.created_by === me.id ? `${e.title} · 더블클릭해서 고치기` : e.title}
+                        onDoubleClick={(ev) => {
+                          ev.stopPropagation();
+                          setPicked(d);
+                          tryEdit(e);
+                        }}
+                      >
                         {e.title}
                       </span>
                     ))}
@@ -156,7 +172,7 @@ export default function CalendarPage({ openId }: { openId?: string }) {
             ))}
             {selected.map((e) => (
               <li key={e.id}>
-                <EventCard e={e} roomName={rooms.find((r) => r.id === e.room_id)?.name} onChanged={load} />
+                <EventCard e={e} roomName={rooms.find((r) => r.id === e.room_id)?.name} onChanged={load} onEdit={() => tryEdit(e)} />
               </li>
             ))}
           </ul>
@@ -166,6 +182,18 @@ export default function CalendarPage({ openId }: { openId?: string }) {
         <EventForm
           date={picked}
           onClose={() => setCreating(false)}
+          onDone={(d) => {
+            setPicked(d);
+            setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+            load();
+          }}
+        />
+      )}
+      {editing && (
+        <EventForm
+          date={new Date(editing.starts_at)}
+          edit={editing}
+          onClose={() => setEditing(null)}
           onDone={(d) => {
             setPicked(d);
             setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
@@ -199,7 +227,7 @@ function EventLoader({ id }: { id: string }) {
   return <EventCard e={e} roomName={rooms.find((r) => r.id === e.room_id)?.name} onChanged={load} />;
 }
 
-function EventCard({ e, roomName, onChanged }: { e: Ev; roomName?: string; onChanged: () => void }) {
+function EventCard({ e, roomName, onChanged, onEdit }: { e: Ev; roomName?: string; onChanged: () => void; onEdit?: () => void }) {
   const { me, person, toast } = useStore();
   const mine = e.event_rsvps.find((r) => r.user_id === me.id)?.status;
   const yes = e.event_rsvps.filter((r) => r.status === 'yes');
@@ -211,8 +239,17 @@ function EventCard({ e, roomName, onChanged }: { e: Ev; roomName?: string; onCha
     if (error) return toast(errText(error));
     onChanged();
   };
+  const canEdit = !!onEdit && e.created_by === me.id;
   return (
-    <div className="card">
+    <div
+      className={'card' + (canEdit ? ' editable' : '')}
+      title={canEdit ? '더블클릭해서 고치기' : undefined}
+      onDoubleClick={(ev) => {
+        // 참석 버튼 등을 빠르게 누른 경우는 제외
+        if (!onEdit || (ev.target as HTMLElement).closest('button')) return;
+        onEdit();
+      }}
+    >
       <div className="card-head">
         <span className="grow">
           <strong>{e.title}</strong>
@@ -254,6 +291,11 @@ function EventCard({ e, roomName, onChanged }: { e: Ev; roomName?: string; onCha
       </small>
       {e.created_by === me.id && (
         <div className="row end">
+          {onEdit && (
+            <button type="button" className="link small" onClick={onEdit}>
+              수정
+            </button>
+          )}
           <button
             type="button"
             className="link small danger"
@@ -272,20 +314,36 @@ function EventCard({ e, roomName, onChanged }: { e: Ev; roomName?: string; onCha
   );
 }
 
-function EventForm({ date, onClose, onDone }: { date: Date; onClose: () => void; onDone: (d: Date) => void }) {
-  const { me, rooms } = useStore();
+function EventForm({ date, edit, onClose, onDone }: { date: Date; edit?: Ev; onClose: () => void; onDone: (d: Date) => void }) {
+  const { me, rooms, toast } = useStore();
   const base = new Date(date);
   base.setHours(10, 0, 0, 0);
-  const [title, setTitle] = useState('');
-  const [room, setRoom] = useState('');
-  const [startsAt, setStartsAt] = useState(toLocalInput(base.toISOString()));
-  const [endsAt, setEndsAt] = useState('');
-  const [location, setLocation] = useState('');
-  const [desc, setDesc] = useState('');
+  const [title, setTitle] = useState(edit?.title ?? '');
+  const [room, setRoom] = useState(edit?.room_id ?? '');
+  const [startsAt, setStartsAt] = useState(toLocalInput(edit?.starts_at ?? base.toISOString()));
+  const [endsAt, setEndsAt] = useState(toLocalInput(edit?.ends_at ?? null));
+  const [location, setLocation] = useState(edit?.location ?? '');
+  const [desc, setDesc] = useState(edit?.description ?? '');
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const s = fromLocalInput(startsAt)!;
+    const e = fromLocalInput(endsAt);
+    if (e && new Date(e) < new Date(s)) return setErr('끝나는 시각이 시작보다 빨라요.');
+    const row = { title: title.trim(), room_id: room || null, starts_at: s, ends_at: e, location: location.trim() || null, description: desc.trim() };
+    setBusy(true);
+    const { error } = edit
+      ? await supabase.from('events').update(row).eq('id', edit.id)
+      : await supabase.from('events').insert({ ...row, created_by: me.id });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    if (edit) toast('일정을 고쳤어요.');
+    onDone(new Date(s));
+    onClose();
+  };
   return (
     <Modal
-      title="일정 추가"
+      title={edit ? '일정 수정' : '일정 추가'}
       onClose={onClose}
       footer={
         <>
@@ -296,24 +354,10 @@ function EventForm({ date, onClose, onDone }: { date: Date; onClose: () => void;
           <button
             type="button"
             className="primary"
-            disabled={!title.trim() || !startsAt}
-            onClick={async () => {
-              const s = fromLocalInput(startsAt)!;
-              const { error } = await supabase.from('events').insert({
-                title: title.trim(),
-                room_id: room || null,
-                created_by: me.id,
-                starts_at: s,
-                ends_at: fromLocalInput(endsAt),
-                location: location.trim() || null,
-                description: desc.trim(),
-              });
-              if (error) return setErr(errText(error));
-              onDone(new Date(s));
-              onClose();
-            }}
+            disabled={busy || !title.trim() || !startsAt}
+            onClick={save}
           >
-            추가
+            {edit ? '저장' : '추가'}
           </button>
         </>
       }
@@ -353,7 +397,8 @@ function EventForm({ date, onClose, onDone }: { date: Date; onClose: () => void;
         <span>메모 (선택)</span>
         <textarea rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} />
       </label>
-      {room && <p className="hint">방 멤버 모두에게 알림이 가요.</p>}
+      {room && !edit && <p className="hint">방 멤버 모두에게 알림이 가요.</p>}
+      {edit && <p className="hint">시작 시각을 바꾸면 참석·미정인 사람에게 바뀐 시각 1시간 전에 다시 알려 줘요.</p>}
     </Modal>
   );
 }
