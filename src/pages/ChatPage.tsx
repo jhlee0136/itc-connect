@@ -34,11 +34,21 @@ function RoomList({ activeId }: { activeId?: string }) {
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState<null | 'group' | 'dm'>(null);
   const [browse, setBrowse] = useState(false);
+  // 팀 채팅(그룹방)과 개인 채팅(1:1)을 따로 본다
+  const [kind, setKind] = useState<'group' | 'dm'>(() => (localStorage.getItem('chat.kind') === 'dm' ? 'dm' : 'group'));
+  useEffect(() => localStorage.setItem('chat.kind', kind), [kind]);
+  // 알림·검색으로 다른 쪽 방이 열리면 그 탭으로
+  const activeKind = rooms.find((r) => r.id === activeId)?.kind;
+  useEffect(() => {
+    if (activeKind) setKind(activeKind);
+  }, [activeId, activeKind]);
 
+  const unreadOf = (k: 'group' | 'dm') => rooms.reduce((n, r) => n + (r.kind === k && !r.muted && r.id !== activeId ? r.unread : 0), 0);
+  const ofKind = useMemo(() => rooms.filter((r) => r.kind === kind), [rooms, kind]);
   const list = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return rooms.filter((r) => !k || roomTitle(r).toLowerCase().includes(k) || r.dm_user?.department?.toLowerCase().includes(k));
-  }, [rooms, q]);
+    return ofKind.filter((r) => !k || roomTitle(r).toLowerCase().includes(k) || r.dm_user?.department?.toLowerCase().includes(k));
+  }, [ofKind, q]);
 
   return (
     <aside className="list-pane">
@@ -48,27 +58,57 @@ function RoomList({ activeId }: { activeId?: string }) {
           <button type="button" className="icon-btn only-mobile" onClick={() => go('search')} aria-label="통합 검색" title="통합 검색">
             <Icon name="search" />
           </button>
-          <button type="button" className="icon-btn" onClick={() => setBrowse(true)} aria-label="공개방 둘러보기" title="공개방 둘러보기">
-            <Icon name="people" />
-          </button>
-          <button type="button" className="icon-btn primary" onClick={() => setCreating('group')} aria-label="새 대화" title="새 대화">
+          {kind === 'group' && (
+            <button type="button" className="icon-btn" onClick={() => setBrowse(true)} aria-label="공개방 둘러보기" title="공개방 둘러보기">
+              <Icon name="people" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn primary"
+            onClick={() => setCreating(kind)}
+            aria-label={kind === 'group' ? '새 팀 채팅' : '새 개인 채팅'}
+            title={kind === 'group' ? '새 팀 채팅' : '새 개인 채팅'}
+          >
             <Icon name="plus" />
           </button>
         </div>
       </header>
+      <div className="seg chat-kind" role="tablist" aria-label="대화 종류">
+        {(
+          [
+            ['group', 'people', '팀 채팅'],
+            ['dm', 'user', '개인 채팅'],
+          ] as const
+        ).map(([k, icon, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+            <Icon name={icon} size={15} />
+            {label}
+            {unreadOf(k) > 0 && <b className="count">{unreadOf(k) > 99 ? '99+' : unreadOf(k)}</b>}
+          </button>
+        ))}
+      </div>
       <label className="search-box pad-x">
         <Icon name="search" size={16} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="방 이름, 사람 찾기" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'group' ? '팀 채팅방 이름 찾기' : '이름, 부서 찾기'} />
       </label>
       <ul className="room-list">
         {!roomsReady && <Spinner />}
-        {roomsReady && rooms.length === 0 && (
-          <Empty icon="chat" title="아직 대화방이 없어요">
-            <button type="button" className="primary sm" onClick={() => setCreating('group')}>
-              첫 대화방 만들기
-            </button>
+        {roomsReady && ofKind.length === 0 && (
+          <Empty icon={kind === 'group' ? 'people' : 'user'} title={kind === 'group' ? '참여 중인 팀 채팅이 없어요' : '아직 개인 채팅이 없어요'}>
+            <span className="row wrap center">
+              <button type="button" className="primary sm" onClick={() => setCreating(kind)}>
+                {kind === 'group' ? '팀 채팅방 만들기' : '1:1 대화 시작'}
+              </button>
+              {kind === 'group' && (
+                <button type="button" className="ghost sm" onClick={() => setBrowse(true)}>
+                  공개방 둘러보기
+                </button>
+              )}
+            </span>
           </Empty>
         )}
+        {roomsReady && ofKind.length > 0 && list.length === 0 && <li className="muted small pad-x">'{q}'에 맞는 방이 없어요.</li>}
         {list.map((r) => (
           <li key={r.id}>
             <a href={'#/room/' + r.id} className={'room-row' + (r.id === activeId ? ' on' : '')}>
@@ -159,7 +199,7 @@ function NewRoom({ kind, onKind, onClose }: { kind: 'group' | 'dm'; onKind: (k: 
     >
       <div className="seg" role="tablist">
         <button type="button" role="tab" aria-selected={kind === 'group'} className={kind === 'group' ? 'on' : ''} onClick={() => onKind('group')}>
-          그룹 대화방
+          팀 채팅
         </button>
         <button
           type="button"
@@ -171,7 +211,7 @@ function NewRoom({ kind, onKind, onClose }: { kind: 'group' | 'dm'; onKind: (k: 
             setPicked(picked.slice(0, 1));
           }}
         >
-          1:1 대화
+          개인 채팅 (1:1)
         </button>
       </div>
       {kind === 'group' && (

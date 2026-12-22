@@ -8,16 +8,15 @@ import { awayOf, clock, dayLabel, displayName, fileSize, isImage, isWorkHours, M
 import { downloadFile, uploadToRoom, useFileUrl } from '../files';
 import { roomTitle } from '../pages/ChatPage';
 import { NoticesPanel, PollsPanel, MembersPanel } from './RoomPanels';
-import { TaskBoard, TaskForm } from './Tasks';
 
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
-type Tab = 'chat' | 'notices' | 'polls' | 'tasks' | 'members';
+type Tab = 'chat' | 'notices' | 'polls' | 'members';
 
 export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?: string; subId?: string }) {
   const { rooms, roomsReady, person, activeRoom, reloadRooms } = useStore();
   const room = rooms.find((r) => r.id === roomId);
   const [memberIds, setMemberIds] = useState<string[]>([]);
-  const tab: Tab = sub === 'notices' || sub === 'polls' || sub === 'tasks' || sub === 'members' ? sub : 'chat';
+  const tab: Tab = sub === 'notices' || sub === 'polls' || sub === 'members' ? sub : 'chat';
   const threadId = sub === 'thread' ? subId : undefined;
 
   const loadMembers = useCallback(async () => {
@@ -56,7 +55,6 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
     ['chat', 'chat', '대화'],
     ['notices', 'megaphone', '공지'],
     ['polls', 'poll', '투표'],
-    ['tasks', 'task', '업무'],
     ['members', 'people', `멤버 ${room.member_count}`],
   ];
 
@@ -88,16 +86,7 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
             </button>
           ))}
         </nav>
-      ) : (
-        <nav className="room-tabs" role="tablist">
-          {TABS.filter(([t]) => t === 'chat' || t === 'tasks').map(([t, icon, label]) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              <Icon name={icon} size={16} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      ) : null}
       <div className="room-body">
         {tab === 'chat' && (
           <div className={'chat-area' + (threadId ? ' with-thread' : '')}>
@@ -107,7 +96,6 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
         )}
         {tab === 'notices' && <NoticesPanel roomId={roomId} memberCount={memberIds.length} members={members} />}
         {tab === 'polls' && <PollsPanel roomId={roomId} memberCount={memberIds.length} />}
-        {tab === 'tasks' && <TaskBoard roomId={roomId} members={members} />}
         {tab === 'members' && <MembersPanel room={room} members={members} />}
       </div>
     </div>
@@ -195,7 +183,6 @@ function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boole
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [taskFrom, setTaskFrom] = useState<Message | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -341,7 +328,6 @@ function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boole
                 members={members}
                 isGroup={isGroup}
                 onThread={() => go(`room/${roomId}/thread/${m.id}`)}
-                onTask={() => setTaskFrom(m)}
               />
             </div>
           );
@@ -349,18 +335,6 @@ function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boole
       </div>
       {!isGroup && <AwayBanner roomId={roomId} />}
       <Composer roomId={roomId} isGroup={isGroup} members={members} onSent={appendMine} />
-      {taskFrom && (
-        <TaskForm
-          roomId={roomId}
-          members={members}
-          initial={{
-            title: plainText(taskFrom.body).split('\n')[0].slice(0, 60) || taskFrom.file_name || '',
-            description: plainText(taskFrom.body),
-            source_message_id: taskFrom.id,
-          }}
-          onClose={() => setTaskFrom(null)}
-        />
-      )}
     </div>
   );
 }
@@ -372,7 +346,6 @@ function MessageItem({
   members,
   isGroup,
   onThread,
-  onTask,
   inThread,
 }: {
   m: Message;
@@ -381,7 +354,6 @@ function MessageItem({
   members: Profile[];
   isGroup: boolean;
   onThread?: () => void;
-  onTask?: () => void;
   inThread?: boolean;
 }) {
   const { me, person, toast } = useStore();
@@ -494,11 +466,6 @@ function MessageItem({
           {!inThread && (
             <button type="button" className="icon-btn sm" onClick={onThread} aria-label="답장">
               <Icon name="reply" size={16} />
-            </button>
-          )}
-          {onTask && (
-            <button type="button" className="icon-btn sm" onClick={onTask} aria-label="업무로 만들기" title="업무로 만들기">
-              <Icon name="task" size={16} />
             </button>
           )}
           <button type="button" className="icon-btn sm" onClick={() => setMenu(!menu)} aria-label="더 보기">

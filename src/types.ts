@@ -63,9 +63,24 @@ export interface Reaction {
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
 export type Priority = 'low' | 'normal' | 'high' | 'urgent';
 
+export type ProjectColor = 'blue' | 'green' | 'orange' | 'red' | 'purple' | 'teal' | 'gray';
+
+/** 업무 분류(프로젝트). 승인된 사람 모두가 보고 고를 수 있다 */
+export interface TaskProject {
+  id: string;
+  name: string;
+  description: string;
+  color: ProjectColor;
+  archived: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
 export interface Task {
   id: string;
+  /** 예전에 대화방에서 만든 업무만 값이 있다. 새 업무는 항상 비어 있다 */
   room_id: string | null;
+  project_id: string | null;
   title: string;
   description: string;
   status: TaskStatus;

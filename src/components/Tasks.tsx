@@ -7,6 +7,7 @@ import { Avatar, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText
 import { TaskDocs } from './TaskDocs';
 import { TaskChecklist } from './TaskChecklist';
 import { TaskWatchers, WatcherPicker } from './TaskWatchers';
+import { ProjectSelect, ProjectTag, projectOf, useProjects } from './TaskProjects';
 import {
   awayOf,
   displayName,
@@ -20,35 +21,31 @@ import {
 } from '../util';
 
 /** from·to: 마지막으로 바뀐 날(updated_at) 기준 조회 기간, ISO 문자열 */
-export type TaskFilter = { roomId?: string; assignee?: string; creator?: string; from?: string; to?: string };
+export type TaskFilter = { assignee?: string; creator?: string; from?: string; to?: string };
 
 /** 조건에 맞는 업무 목록 + 실시간 갱신 */
 export function useTasks(f: TaskFilter) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const load = useCallback(async () => {
     let q = supabase.from('tasks').select('*, task_checklist(done)').order('due_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
-    if (f.roomId) q = q.eq('room_id', f.roomId);
     if (f.assignee) q = q.eq('assignee_id', f.assignee);
     if (f.creator) q = q.eq('created_by', f.creator);
     if (f.from) q = q.gte('updated_at', f.from);
     if (f.to) q = q.lt('updated_at', f.to);
     const { data } = await q.limit(500);
     setTasks((data as Task[]) ?? []);
-  }, [f.roomId, f.assignee, f.creator, f.from, f.to]);
+  }, [f.assignee, f.creator, f.from, f.to]);
   useEffect(() => {
     load();
     const ch = supabase
       .channel('tasks-' + JSON.stringify(f))
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'tasks', ...(f.roomId ? { filter: `room_id=eq.${f.roomId}` } : {}) },
-        load,
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_checklist' }, load)
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [load, f.roomId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
   return { tasks, reload: load };
 }
 
@@ -57,34 +54,14 @@ export async function setStatus(t: Task, status: TaskStatus) {
   if (error) throw error;
 }
 
-/** 방 안의 업무 보드 (칸반) */
-export function TaskBoard({ roomId, members }: { roomId: string; members: Profile[] }) {
-  const { tasks } = useTasks({ roomId });
-  const [creating, setCreating] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  return (
-    <div className="panel wide">
-      <div className="panel-head">
-        <p className="muted">메시지의 업무 아이콘을 눌러도 바로 업무로 만들 수 있어요.</p>
-        <button type="button" className="primary sm" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={16} /> 업무 추가
-        </button>
-      </div>
-      {!tasks ? <Spinner /> : <Kanban tasks={tasks} onOpen={setOpenId} />}
-      {creating && <TaskForm roomId={roomId} members={members} onClose={() => setCreating(false)} />}
-      {openId && <TaskDetail id={openId} onClose={() => setOpenId(null)} />}
-    </div>
-  );
-}
-
-export function Kanban({ tasks, onOpen, showRoom }: { tasks: Task[]; onOpen: (id: string) => void; showRoom?: boolean }) {
+export function Kanban({ tasks, onOpen, emptyText }: { tasks: Task[]; onOpen: (id: string) => void; emptyText?: string }) {
   const { toast } = useStore();
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
   if (!tasks.length)
     return (
       <Empty icon="task" title="업무가 없어요">
-        새 업무를 추가하거나, 대화 메시지에서 업무를 만들어 보세요.
+        {emptyText ?? '새 업무를 추가해 보세요.'}
       </Empty>
     );
   return (
@@ -112,7 +89,7 @@ export function Kanban({ tasks, onOpen, showRoom }: { tasks: Task[]; onOpen: (id
             <ul>
               {(s === 'done' ? col.slice(0, 30) : col).map((t) => (
                 <li key={t.id} draggable onDragStart={() => setDragId(t.id)} onDragEnd={() => setDragId(null)}>
-                  <TaskCard t={t} onOpen={() => onOpen(t.id)} showRoom={showRoom} />
+                  <TaskCard t={t} onOpen={() => onOpen(t.id)} />
                 </li>
               ))}
             </ul>
@@ -123,11 +100,12 @@ export function Kanban({ tasks, onOpen, showRoom }: { tasks: Task[]; onOpen: (id
   );
 }
 
-export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void; showRoom?: boolean }) {
-  const { person, rooms } = useStore();
+export function TaskCard({ t, onOpen }: { t: Task; onOpen: () => void }) {
+  const { person } = useStore();
+  const projects = useProjects();
   const due = dueInfo(t.due_at, t.status === 'done');
   const assignee = person(t.assignee_id);
-  const room = rooms.find((r) => r.id === t.room_id);
+  const project = projectOf(projects, t.project_id);
   return (
     <button type="button" className={'task-card p-' + t.priority} onClick={onOpen}>
       <span className="task-title">{t.title}</span>
@@ -142,9 +120,9 @@ export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void;
           )}
         </span>
       )}
-      {/* 아래 줄: 위치(왼쪽) · 담당자(오른쪽) — 카드마다 같은 자리 */}
+      {/* 아래 줄: 분류(왼쪽) · 담당자(오른쪽) — 카드마다 같은 자리 */}
       <span className="task-foot">
-        {showRoom ? <span className="muted small ellipsis">{room ? (room.kind === 'dm' ? room.dm_user?.name : room.name) : '개인'}</span> : <span />}
+        {project ? <ProjectTag p={project} small /> : <span />}
         <span className="assignee">
           {assignee ? (
             <>
@@ -161,23 +139,10 @@ export function TaskCard({ t, onOpen, showRoom }: { t: Task; onOpen: () => void;
 }
 
 // ── 업무 만들기 ──────────────────────────────────────
-export function TaskForm({
-  roomId,
-  members,
-  initial,
-  onClose,
-  chooseRoom,
-}: {
-  roomId?: string | null;
-  members?: Profile[];
-  initial?: Partial<Task>;
-  onClose: () => void;
-  chooseRoom?: boolean;
-}) {
-  const { me, rooms, toast } = useStore();
+export function TaskForm({ initial, onClose }: { initial?: Partial<Task>; onClose: () => void }) {
+  const { me, toast, person } = useStore();
   const everyone = useApprovedPeople();
-  const [room, setRoom] = useState<string>(roomId ?? '');
-  const [roomMembers, setRoomMembers] = useState<Profile[] | null>(members ?? null);
+  const [project, setProject] = useState<string>(initial?.project_id ?? '');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [desc, setDesc] = useState(initial?.description ?? '');
   const [assignee, setAssignee] = useState(initial?.assignee_id ?? '');
@@ -187,20 +152,7 @@ export function TaskForm({
   const [watchDepts, setWatchDepts] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { person } = useStore();
-
-  // 방을 고르면 그 방 멤버 중에서만 담당자를 고른다
-  useEffect(() => {
-    if (!chooseRoom) return;
-    if (!room) return setRoomMembers(null);
-    supabase
-      .from('room_members')
-      .select('user_id')
-      .eq('room_id', room)
-      .then(({ data }) => setRoomMembers((data ?? []).map((m: { user_id: string }) => person(m.user_id)).filter(Boolean) as Profile[]));
-  }, [room, chooseRoom, person]);
-
-  const candidates = room ? roomMembers ?? [] : everyone;
+  const candidates = everyone;
 
   const submit = async () => {
     setBusy(true);
@@ -208,13 +160,12 @@ export function TaskForm({
     const { data, error } = await supabase
       .from('tasks')
       .insert({
-        room_id: room || null,
+        project_id: project || null,
         title: title.trim(),
         description: desc.trim(),
         assignee_id: assignee || null,
         due_at: fromLocalInput(due),
         priority,
-        source_message_id: initial?.source_message_id ?? null,
       })
       .select()
       .single();
@@ -233,7 +184,7 @@ export function TaskForm({
     }
     toast(assignee && assignee !== me.id ? `${displayName(person(assignee))}님에게 업무를 맡겼어요.` : '업무를 추가했어요.');
     onClose();
-    if (chooseRoom) go('task/' + (data as Task).id);
+    go('task/' + (data as Task).id);
   };
 
   const quick = (days: number) => {
@@ -259,27 +210,10 @@ export function TaskForm({
         </>
       }
     >
-      {chooseRoom && (
-        <label className="field">
-          <span>어디의 업무인가요</span>
-          <select
-            value={room}
-            onChange={(e) => {
-              setRoom(e.target.value);
-              setAssignee('');
-            }}
-          >
-            <option value="">개인 업무 (나와 담당자만 봄)</option>
-            {rooms
-              .filter((r) => r.kind === 'group')
-              .map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-          </select>
-        </label>
-      )}
+      <label className="field">
+        <span>분류</span>
+        <ProjectSelect value={project} onChange={setProject} />
+      </label>
       <label className="field">
         <span>업무 제목</span>
         <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder="예: 2학기 시간표 초안 검토" />
@@ -382,7 +316,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   // 오른쪽 칸(단계·담당자·마감·중요도)은 고친 뒤 '저장'을 눌러야 반영된다
-  const [draft, setDraft] = useState<Pick<Task, 'status' | 'assignee_id' | 'due_at' | 'priority'> | null>(null);
+  const [draft, setDraft] = useState<Pick<Task, 'status' | 'assignee_id' | 'due_at' | 'priority' | 'project_id'> | null>(null);
   const [saving, setSaving] = useState(false);
   const box = useMentionText();
 
@@ -409,14 +343,8 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
     };
   }, [id, load]);
 
-  useEffect(() => {
-    if (!t?.room_id) return setMembers(everyone);
-    supabase
-      .from('room_members')
-      .select('user_id')
-      .eq('room_id', t.room_id)
-      .then(({ data }) => setMembers((data ?? []).map((m: { user_id: string }) => person(m.user_id)).filter(Boolean) as Profile[]));
-  }, [t?.room_id, person, everyone]);
+  // 담당자는 누구나 맡을 수 있다
+  useEffect(() => setMembers(everyone), [everyone]);
 
   const timeline = useMemo(
     () =>
@@ -459,12 +387,16 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
     load();
     return true;
   };
-  const side = draft ?? { status: t.status, assignee_id: t.assignee_id, due_at: t.due_at, priority: t.priority };
+  const side = draft ?? { status: t.status, assignee_id: t.assignee_id, due_at: t.due_at, priority: t.priority, project_id: t.project_id };
   const edit = (p: Partial<typeof side>) => setDraft({ ...side, ...p });
   const sameTime = (a: string | null, b: string | null) => (a && b ? new Date(a).getTime() === new Date(b).getTime() : a === b);
   const dirty =
     !!draft &&
-    (draft.status !== t.status || draft.assignee_id !== t.assignee_id || draft.priority !== t.priority || !sameTime(draft.due_at, t.due_at));
+    (draft.status !== t.status ||
+      draft.assignee_id !== t.assignee_id ||
+      draft.priority !== t.priority ||
+      draft.project_id !== t.project_id ||
+      !sameTime(draft.due_at, t.due_at));
   const saveSide = async () => {
     if (!draft) return;
     setSaving(true);
@@ -472,6 +404,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
     if (draft.status !== t.status) p.status = draft.status;
     if (draft.assignee_id !== t.assignee_id) p.assignee_id = draft.assignee_id;
     if (draft.priority !== t.priority) p.priority = draft.priority;
+    if (draft.project_id !== t.project_id) p.project_id = draft.project_id;
     if (!sameTime(draft.due_at, t.due_at)) p.due_at = draft.due_at;
     const ok = await patch(p);
     setSaving(false);
@@ -483,7 +416,7 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
   const iAmAssignee = t.assignee_id === me.id;
   const iAmCreator = t.created_by === me.id;
   // 참조자로만 볼 수 있는 업무는 읽기·댓글만
-  const canEdit = t.room_id ? rooms.some((r) => r.id === t.room_id) : iAmCreator || iAmAssignee;
+  const canEdit = iAmCreator || iAmAssignee || (!!t.room_id && rooms.some((r) => r.id === t.room_id));
   const due = dueInfo(t.due_at, t.status === 'done');
 
   // 지금 단계에서 내가 할 수 있는 다음 일
@@ -654,6 +587,10 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
           {!canEdit && <p className="hint">참조로 받은 업무예요. 읽기와 댓글만 할 수 있어요.</p>}
           <fieldset className="plain-fieldset" disabled={!canEdit}>
           <label className="field">
+            <span>분류</span>
+            <ProjectSelect value={side.project_id ?? ''} onChange={(v) => edit({ project_id: v || null })} />
+          </label>
+          <label className="field">
             <span>단계</span>
             <select value={side.status} onChange={(e) => edit({ status: e.target.value as TaskStatus })}>
               {STATUS_ORDER.map((s) => (
@@ -709,22 +646,12 @@ export function TaskDetail({ id, onClose }: { id: string; onClose: () => void })
             <dd>
               <Avatar p={creator} size={20} /> {displayName(creator)}
             </dd>
-            <dt>위치</dt>
-            <dd>
-              {room ? (
-                <a href={'#/room/' + room.id + '/tasks'} onClick={onClose}>
-                  {room.kind === 'dm' ? room.dm_user?.name : room.name}
-                </a>
-              ) : (
-                '개인 업무'
-              )}
-            </dd>
-            {t.source_message_id && room && (
+            {room && (
               <>
-                <dt>원본 메시지</dt>
+                <dt>예전 대화방</dt>
                 <dd>
-                  <a href={`#/room/${room.id}/thread/${t.source_message_id}`} onClick={onClose}>
-                    대화에서 보기
+                  <a href={'#/room/' + room.id} onClick={onClose}>
+                    {room.kind === 'dm' ? room.dm_user?.name : room.name}
                   </a>
                 </dd>
               </>
