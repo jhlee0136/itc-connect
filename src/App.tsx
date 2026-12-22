@@ -13,6 +13,7 @@ import NotificationsPage from './pages/NotificationsPage';
 import AdminPage from './pages/AdminPage';
 import MePage from './pages/MePage';
 import SearchPage from './pages/SearchPage';
+import DashboardPage from './pages/DashboardPage';
 import InstallHint from './components/InstallHint';
 
 export default function App() {
@@ -129,7 +130,7 @@ function Blocked({ status }: { status: string }) {
 
 const NAV = [
   { path: '', match: ['', 'room'], icon: 'chat', label: '대화' },
-  { path: 'tasks', match: ['tasks', 'task'], icon: 'task', label: '업무' },
+  { path: 'tasks', match: ['tasks', 'task', 'dashboard'], icon: 'task', label: '업무' },
   { path: 'calendar', match: ['calendar'], icon: 'calendar', label: '일정' },
   { path: 'lunch', match: ['lunch'], icon: 'lunch', label: '점심' },
   { path: 'notifications', match: ['notifications'], icon: 'bell', label: '알림' },
@@ -165,6 +166,8 @@ function Shell() {
       case 'tasks':
       case 'task':
         return <TasksPage openId={top === 'task' ? route[1] : undefined} />;
+      case 'dashboard':
+        return <DashboardPage />;
       case 'calendar':
         return <CalendarPage openId={route[1]} />;
       case 'lunch':

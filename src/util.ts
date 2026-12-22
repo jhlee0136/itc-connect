@@ -66,6 +66,12 @@ export function fileSize(n: number | null) {
 
 export const STATUS_LABEL: Record<TaskStatus, string> = { todo: '할 일', doing: '진행 중', review: '검토 요청', done: '완료' };
 export const STATUS_ORDER: TaskStatus[] = ['todo', 'doing', 'review', 'done'];
+/** 직책은 이 다섯 가지 중 하나 (관리자만 정한다) */
+export const TITLES = ['담당', '팀장', '센터장', '부처장', '처장'] as const;
+/** 팀장 이상이면 자기 부서 업무 현황을 볼 수 있다 */
+export const isLeadTitle = (t: string | null | undefined) => t === '팀장' || t === '센터장' || t === '부처장' || t === '처장';
+export const canSeeDashboard = (p: { role: string; title: string | null }) => p.role === 'admin' || isLeadTitle(p.title);
+
 export const PRIORITY_LABEL: Record<Priority, string> = { low: '낮음', normal: '보통', high: '높음', urgent: '긴급' };
 
 // ── 멘션 ─────────────────────────────────────────────

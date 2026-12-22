@@ -3,7 +3,7 @@ import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
 import type { Profile, Status } from '../types';
 import { Avatar, Empty, Icon } from '../ui';
-import { displayName, shortTime } from '../util';
+import { displayName, shortTime, TITLES } from '../util';
 
 const STATUS_LABEL: Record<Status, string> = { pending: '승인 대기', approved: '사용 중', rejected: '거절됨', suspended: '사용 중지' };
 
@@ -46,6 +46,13 @@ export default function AdminPage() {
     toast(deptText.trim() ? `${displayName(p)}님의 부서: ${deptText.trim()}` : `${displayName(p)}님의 부서를 비웠어요.`);
   };
 
+  // 직책: 담당·팀장·센터장·부처장·처장 중에서 (팀장 이상은 자기 부서 업무 현황을 본다)
+  const saveTitle = async (p: Profile, title: string) => {
+    const { error } = await supabase.rpc('set_member_title', { p_user: p.id, p_title: title });
+    if (error) return toast(errText(error));
+    toast(title ? `${displayName(p)}님의 직책: ${title}` : `${displayName(p)}님의 직책을 비웠어요.`);
+  };
+
   const setRole = async (p: Profile, r: 'member' | 'admin') => {
     if (!window.confirm(r === 'admin' ? `${displayName(p)}님을 관리자로 지정할까요? 사용자 승인 권한이 생겨요.` : `${displayName(p)}님의 관리자 권한을 뺄까요?`)) return;
     const { error } = await supabase.rpc('set_member_role', { p_user: p.id, p_role: r });
@@ -59,7 +66,7 @@ export default function AdminPage() {
       </header>
       <p className="muted">
         Google 계정으로 처음 로그인한 사람은 '승인 대기'에 나타나요. 승인하면 바로 앱을 쓸 수 있고 본인에게 알림이 가요. 부서명을 누르면 고칠 수 있어요.
-        부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요.
+        부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 직책이 팀장·센터장·부처장·처장이면 자기 부서의 업무 현황을 볼 수 있어요.
       </p>
       <div className="seg" role="tablist">
         {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
@@ -124,7 +131,21 @@ export default function AdminPage() {
                   >
                     {p.department || '부서 없음'} <Icon name="edit" size={12} />
                   </button>
-                  {p.title ? ` · ${p.title}` : ''} · 가입 {shortTime(p.created_at)}
+                  {' · '}
+                  <select
+                    className="title-pick"
+                    value={p.title ?? ''}
+                    aria-label={displayName(p) + ' 직책'}
+                    onChange={(e) => saveTitle(p, e.target.value)}
+                  >
+                    <option value="">직책 없음</option>
+                    {TITLES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  {' · '}가입 {shortTime(p.created_at)}
                 </small>
               )}
             </span>

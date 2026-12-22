@@ -21,6 +21,7 @@ const ICON: Record<string, string> = {
   task_file: 'file',
   task_due: 'clock',
   task_due_changed: 'clock',
+  task_weekly: 'list',
   event: 'calendar',
   event_soon: 'calendar',
   lunch_join: 'lunch',

@@ -8,17 +8,18 @@ import PushSetting from '../components/PushSetting';
 import InstallHint from '../components/InstallHint';
 import { useDepartments } from '../components/TaskWatchers';
 import AwaySetting from '../components/AwaySetting';
+import { isLeadTitle } from '../util';
 
 export default function MePage() {
   const { me, setMe, toast } = useStore();
   const depts = useDepartments();
-  const [f, setF] = useState({ name: me.name, department: me.department ?? '', title: me.title ?? '', phone_ext: me.phone_ext ?? '' });
+  const [f, setF] = useState({ name: me.name, department: me.department ?? '', phone_ext: me.phone_ext ?? '' });
   const [busy, setBusy] = useState(false);
-  const changed = f.name !== me.name || f.department !== (me.department ?? '') || f.title !== (me.title ?? '') || f.phone_ext !== (me.phone_ext ?? '');
+  const changed = f.name !== me.name || f.department !== (me.department ?? '') || f.phone_ext !== (me.phone_ext ?? '');
 
   const save = async () => {
     setBusy(true);
-    const patch = { name: f.name.trim(), department: f.department.trim() || null, title: f.title.trim() || null, phone_ext: f.phone_ext.trim() || null };
+    const patch = { name: f.name.trim(), department: f.department.trim() || null, phone_ext: f.phone_ext.trim() || null };
     const { data, error } = await supabase.from('profiles').update(patch).eq('id', me.id).select().single();
     setBusy(false);
     if (error) return toast(errText(error));
@@ -60,10 +61,13 @@ export default function MePage() {
               ))}
             </datalist>
           </label>
-          <label className="field">
+          <div className="field">
             <span>직책</span>
-            <input value={f.title} maxLength={40} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 주무관" />
-          </label>
+            <input value={me.title ?? '정해지지 않음'} readOnly disabled aria-describedby="title-note" />
+            <small className="muted" id="title-note">
+              직책은 관리자가 정해요.
+            </small>
+          </div>
         </div>
         <small className="muted field-note">부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 목록에서 고르면 정확해요.</small>
         <label className="field">
@@ -106,6 +110,35 @@ export default function MePage() {
             업무 시간 외 대화 알림 끄기
             <small className="muted">
               지금: <b>{me.quiet_after_hours ? '08:00~19:00 밖에는 대화·멘션·답장 푸시를 받지 않음' : '시간과 상관없이 대화 푸시를 받음'}</b>. 메시지와 알림함 기록은 그대로 남아요.
+            </small>
+          </span>
+        </label>
+      </section>
+
+      <section className="settings-block">
+        <p className="field-label">업무 요약</p>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={me.weekly_summary !== false}
+            onChange={async () => {
+              const prev = me;
+              const next = me.weekly_summary === false;
+              setMe({ ...me, weekly_summary: next });
+              const { data, error } = await supabase.from('profiles').update({ weekly_summary: next }).eq('id', me.id).select().single();
+              if (error) {
+                setMe(prev);
+                return toast(errText(error));
+              }
+              setMe(data as Profile);
+              toast(next ? '매주 월요일 아침에 업무 요약을 보내 드려요.' : '주간 업무 요약을 받지 않아요.');
+            }}
+          />
+          <span>
+            주간 업무 요약 받기
+            <small className="muted">
+              매주 월요일 08:30에 내가 맡은 업무(이번 주 마감·마감 지남·진행 중), 내 검토 대기, 지난주 완료 건수를 알려 줘요.
+              {isLeadTitle(me.title) && ' 팀장 이상은 부서 현황도 함께 받아요.'}
             </small>
           </span>
         </label>

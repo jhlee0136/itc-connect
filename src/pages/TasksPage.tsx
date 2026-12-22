@@ -5,7 +5,7 @@ import type { Priority, Task, TaskStatus } from '../types';
 import { Avatar, Empty, Icon, Spinner } from '../ui';
 import { Kanban, setStatus, TaskDetail, TaskForm, useTasks } from '../components/Tasks';
 import { ProjectManager, ProjectTag, projectOf, useProjects } from '../components/TaskProjects';
-import { displayName, dueInfo, PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from '../util';
+import { canSeeDashboard, displayName, dueInfo, PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from '../util';
 import { errText } from '../supabase';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -57,6 +57,8 @@ export default function TasksPage({ openId }: { openId?: string }) {
   const [prio, setPrio] = useState<'' | Priority>('');
   const [dueF, setDueF] = useState<DueF>('');
   const [hideDone, setHideDone] = useSaved<'0' | '1'>('hideDone', '0');
+  // 휴대폰: 검색칸만 보이고 나머지 필터는 '필터' 버튼으로 펼친다
+  const [moreFilters, setMoreFilters] = useState(false);
 
   const [period, setPeriod] = useState<string>('30');
   const [range, setRange] = useState(() => ({ from: ymd(addDays(new Date(), -30)), to: ymd(new Date()) }));
@@ -163,9 +165,14 @@ export default function TasksPage({ openId }: { openId?: string }) {
     <div className="page">
       <header className="page-head">
         <h1>업무</h1>
-        <div className="row">
+        <div className="row head-actions">
+          {canSeeDashboard(me) && (
+            <button type="button" className="ghost" onClick={() => go('dashboard')} title="담당자별 업무량·지연 업무">
+              <Icon name="poll" size={18} /> <span>현황</span>
+            </button>
+          )}
           <button type="button" className="ghost" onClick={() => setManaging(true)}>
-            <Icon name="flag" size={18} /> 분류 관리
+            <Icon name="flag" size={18} /> <span>분류 관리</span>
           </button>
           <button type="button" className="primary" onClick={() => setCreating(true)}>
             <Icon name="plus" size={18} /> 새 업무
@@ -231,11 +238,19 @@ export default function TasksPage({ openId }: { openId?: string }) {
       </div>
 
       {/* 필터 */}
-      <div className="filter-bar">
+      <div className={'filter-bar' + (moreFilters ? ' open' : '')}>
         <label className="search-box">
           <Icon name="search" size={16} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="업무 제목·내용 찾기" aria-label="업무 찾기" />
         </label>
+        <button
+          type="button"
+          className={'ghost filter-toggle' + (assignee || prio || dueF ? ' set' : '')}
+          aria-expanded={moreFilters}
+          onClick={() => setMoreFilters(!moreFilters)}
+        >
+          <Icon name="flag" size={16} /> 필터{[assignee, prio, dueF].filter(Boolean).length ? ` ${[assignee, prio, dueF].filter(Boolean).length}` : ''}
+        </button>
         <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="담당자" className={assignee ? 'set' : ''}>
           <option value="">담당자 전체</option>
           <option value={me.id}>나</option>
@@ -297,7 +312,7 @@ export default function TasksPage({ openId }: { openId?: string }) {
             <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label="종료일" />
           </span>
         )}
-        <small className="muted">마지막으로 바뀐 날 기준</small>
+        <small className="muted period-note">마지막으로 바뀐 날 기준</small>
         {view === 'list' && (
           <label className="check-line push">
             <input type="checkbox" checked={hideDone === '1'} onChange={(e) => setHideDone(e.target.checked ? '1' : '0')} />

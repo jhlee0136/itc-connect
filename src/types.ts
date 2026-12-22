@@ -11,6 +11,8 @@ export interface Profile {
   phone_ext: string | null;
   /** 업무 시간(08~19시) 밖에는 대화 푸시를 받지 않음 */
   quiet_after_hours: boolean;
+  /** 매주 월요일 아침 업무 요약 알림 */
+  weekly_summary?: boolean;
   /** 부재 상태: 휴가·외근·출장·교육·재택·병가 */
   away_kind?: AwayKind | null;
   /** 이 날부터(포함) */
