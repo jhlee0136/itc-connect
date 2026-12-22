@@ -463,9 +463,114 @@ function dayLabel(d: Date) {
   return `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`;
 }
 
-function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose: () => void; onDone: () => void }) {
+/** 식당 이름으로 카카오 장소를 찾아 고른다. 결과에 없으면 입력한 이름 그대로 쓸 수도 있다 */
+function PlaceSearch({ value, onPick }: { value: Partial<Place>; onPick: (p: Partial<Place>) => void }) {
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<Place[] | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    loadKakao()
+      .then(() => live && setState(window.kakao?.maps?.services ? 'ready' : 'failed'))
+      .catch(() => live && setState('failed'));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // 입력이 멈추면(0.3초) 학교 근처부터 찾는다
+  useEffect(() => {
+    const word = q.trim();
+    if (state !== 'ready' || word.length < 1) {
+      setList(null);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const k = window.kakao;
+      setBusy(true);
+      new k.maps.services.Places().keywordSearch(
+        word,
+        (data: Place[], status: string) => {
+          setBusy(false);
+          setList(status === k.maps.services.Status.OK ? data : []);
+        },
+        { location: new k.maps.LatLng(CENTER.lat, CENTER.lng), radius: 5000, sort: k.maps.services.SortBy.DISTANCE, size: 10 },
+      );
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [q, state]);
+
+  if (value.place_name)
+    return (
+      <div className="place-picked">
+        <Icon name="lunch" size={18} />
+        <span className="grow min0">
+          <strong className="ellipsis block">{value.place_name}</strong>
+          <small className="muted ellipsis block">
+            {value.id ? [value.category_name && lastCat(value as Place), value.road_address_name || value.address_name].filter(Boolean).join(' · ') : '직접 입력한 이름'}
+          </small>
+        </span>
+        <button type="button" className="ghost sm" onClick={() => onPick({})}>
+          바꾸기
+        </button>
+      </div>
+    );
+
+  const word = q.trim();
+  return (
+    <div className="place-search">
+      <label className="search-box">
+        <Icon name="search" size={16} />
+        <input
+          value={q}
+          maxLength={100}
+          autoFocus
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (list?.[0]) onPick(list[0]);
+            }
+          }}
+          placeholder={state === 'failed' ? '식당 이름 (지도 검색을 쓸 수 없어요)' : '식당 이름으로 찾기 (예: 개항면)'}
+          aria-label="식당 찾기"
+        />
+        {busy && <Spinner />}
+      </label>
+      {word && (
+        <ul className="place-results" role="listbox" aria-label="찾은 식당">
+          {list?.map((p) => (
+            <li key={p.id}>
+              <button type="button" className="place-row" role="option" aria-selected={false} onClick={() => onPick(p)}>
+                <span className="grow min0">
+                  <strong className="ellipsis block">{p.place_name}</strong>
+                  <small className="muted ellipsis block">
+                    {lastCat(p)} · {p.road_address_name || p.address_name}
+                  </small>
+                </span>
+                <small className="muted">{p.distance ? (Number(p.distance) >= 1000 ? `${(Number(p.distance) / 1000).toFixed(1)}km` : `${p.distance}m`) : ''}</small>
+              </button>
+            </li>
+          ))}
+          {list && list.length === 0 && <li className="muted small pad">학교 근처에서 찾지 못했어요.</li>}
+          <li>
+            <button type="button" className="place-row manual" onClick={() => onPick({ place_name: word })}>
+              <Icon name="edit" size={14} />
+              <span className="grow min0 ellipsis">'{word}' 이름 그대로 쓰기</span>
+            </button>
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function GroupForm({ place: initial, onClose, onDone }: { place: Partial<Place>; onClose: () => void; onDone: () => void }) {
   const { me } = useStore();
-  const [name, setName] = useState(place.place_name ?? '');
+  const [place, setPlace] = useState<Partial<Place>>(initial);
+  const name = place.place_name ?? '';
   const [date, setDate] = useState(() => ymd(new Date()));
   const [time, setTime] = useState('12:00');
   const [note, setNote] = useState('');
@@ -527,11 +632,10 @@ function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose:
         </>
       }
     >
-      <label className="field">
+      <div className="field">
         <span>식당</span>
-        <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} readOnly={!!place.id} autoFocus={!place.id} />
-      </label>
-      {place.road_address_name && <p className="muted small">{place.road_address_name}</p>}
+        <PlaceSearch value={place} onPick={setPlace} />
+      </div>
       <div className="grid2">
         <label className="field">
           <span>날짜</span>

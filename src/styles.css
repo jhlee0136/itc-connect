@@ -3529,3 +3529,17 @@ small, .small { line-height: 1.4; }
 @media (max-width: 760px) {
   .scope-pick.three { grid-template-columns: 1fr; }
 }
+
+/* 점심 모임 열기: 식당 찾기 */
+.place-search { display: grid; gap: 6px; }
+.place-search .search-box .spinner { width: 16px; height: 16px; margin: 0; }
+.place-results { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.place-results li + li { border-top: 1px solid var(--line); }
+.place-results .place-row { width: 100%; border-radius: 0; border-bottom: 0; }
+.place-results .place-row.manual { color: var(--brand); font-weight: 600; gap: 6px; }
+.place-picked {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 10px 12px; border: 1.5px solid var(--brand); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--brand) 6%, var(--bg));
+}
+.place-picked > svg { flex: none; color: var(--brand); }
