@@ -3499,6 +3499,11 @@ small, .small { line-height: 1.4; }
   overflow: hidden;
 }
 .msg-pop-x { position: absolute; top: 8px; right: 8px; }
+.msg-pop-icon {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: color-mix(in srgb, #f59f00 18%, transparent); color: #c77700;
+}
+.msg-pop.noti .msg-pop-head strong { max-width: 100%; }
 @media (max-width: 760px) {
   .msg-pops { top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; left: 8px; width: auto; }
   @keyframes msg-pop-down { from { opacity: 0; transform: translateY(-16px); } }

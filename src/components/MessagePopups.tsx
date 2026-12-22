@@ -2,13 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { useStore } from '../store';
 import { go } from '../router';
-import type { Message } from '../types';
+import type { Message, Noti } from '../types';
 import { Avatar, Icon } from '../ui';
 import { displayName, plainText } from '../util';
 import { roomTitle } from '../pages/ChatPage';
 
-type Pop = { key: string; roomId: string; msgId: string; senderId: string; room: string; isGroup: boolean; text: string; n: number };
+type Pop = {
+  key: string;
+  roomId: string;
+  msgId: string;
+  senderId: string;
+  room: string;
+  isGroup: boolean;
+  text: string;
+  n: number;
+  /** 메시지가 아닌 알림(점심 30분 전 등)이면 그 내용 */
+  noti?: { icon: string; title: string; body: string; link: string };
+};
 const STAY = 6000; // 화면에 머무는 시간
+const STAY_NOTI = 15000; // 일정 알림은 조금 더 오래
+/** 팝업으로도 띄우는 알림 종류 */
+const NOTI_POPS: Record<string, string> = { lunch_soon: 'lunch' };
 const MAX = 3; // 한 번에 보이는 개수
 
 /** 다른 사람이 메시지를 보내면 화면 오른쪽(휴대폰은 위)에 잠깐 띄운다.
@@ -30,7 +44,7 @@ export default function MessagePopups() {
   };
   const arm = (key: string) => {
     window.clearTimeout(timers.current.get(key));
-    timers.current.set(key, window.setTimeout(() => close(key), STAY));
+    timers.current.set(key, window.setTimeout(() => close(key), key.startsWith('n-') ? STAY_NOTI : STAY));
   };
   const hold = (key: string) => window.clearTimeout(timers.current.get(key));
 
@@ -65,9 +79,27 @@ export default function MessagePopups() {
       });
       arm(key);
     };
+    // 점심 30분 전 같은 알림: 메시지 미리보기 설정과 상관없이 띄운다
+    const showNoti = (n: Noti) => {
+      const icon = NOTI_POPS[n.type];
+      if (!icon || n.user_id !== me.id) return;
+      if (document.visibilityState !== 'visible') return;
+      const key = 'n-' + n.id;
+      const link = (n.link ?? '#/').replace(/^#\/?/, '');
+      setPops((o) =>
+        [{ key, roomId: '', msgId: '', senderId: '', room: '', isGroup: false, text: '', n: 1, noti: { icon, title: n.title, body: n.body, link } }, ...o].slice(
+          0,
+          MAX,
+        ),
+      );
+      arm(key);
+    };
     const ch = supabase
       .channel('popups-' + me.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => show(p.new as Message))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${me.id}` }, (p) =>
+        showNoti(p.new as Noti),
+      )
       .subscribe();
     const t = timers.current;
     return () => {
@@ -89,6 +121,34 @@ export default function MessagePopups() {
   return (
     <div className="msg-pops" role="region" aria-label="새 메시지" aria-live="polite">
       {pops.map((p) => {
+        if (p.noti) {
+          const nt = p.noti;
+          return (
+            <div key={p.key} className="msg-pop noti" onMouseEnter={() => hold(p.key)} onMouseLeave={() => arm(p.key)} onFocus={() => hold(p.key)} onBlur={() => arm(p.key)}>
+              <button
+                type="button"
+                className="msg-pop-main"
+                onClick={() => {
+                  close(p.key);
+                  go(nt.link);
+                }}
+              >
+                <span className="msg-pop-icon" aria-hidden="true">
+                  <Icon name={nt.icon} size={18} />
+                </span>
+                <span className="msg-pop-text">
+                  <span className="msg-pop-head">
+                    <strong className="ellipsis">{nt.title}</strong>
+                  </span>
+                  {nt.body && <span className="msg-pop-body">{nt.body}</span>}
+                </span>
+              </button>
+              <button type="button" className="icon-btn sm msg-pop-x" aria-label="닫기" onClick={() => close(p.key)}>
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          );
+        }
         const sender = person(p.senderId);
         const who = displayName(sender);
         return (
