@@ -8,6 +8,7 @@ import PushSetting from '../components/PushSetting';
 import InstallHint from '../components/InstallHint';
 import { useDepartments } from '../components/TaskWatchers';
 import AwaySetting from '../components/AwaySetting';
+import DisplaySetting from '../components/DisplaySetting';
 import { isLeadTitle } from '../util';
 
 export default function MePage() {
@@ -142,6 +143,11 @@ export default function MePage() {
             </small>
           </span>
         </label>
+      </section>
+
+      <section className="settings-block">
+        <p className="field-label">화면 설정</p>
+        <DisplaySetting />
       </section>
 
       <section className="settings-block">

@@ -3291,32 +3291,75 @@ small, .small { line-height: 1.4; }
   .modal { animation-name: sheet-up; }
 }
 
-/* 4) 접근성 설정 */
+/* 4) 접근성: 기기 설정을 따르되, '내 정보 → 화면 설정'에서 고르면 그쪽이 우선
+   <html data-motion|data-transparency|data-contrast> 은 src/display.ts 가 붙인다 */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-  /* 눌림은 크기 대신 색으로 알린다 */
-  .primary:active, .ghost:active, .danger-btn:active, .icon-btn:active, .chip:active, .seg button:active,
-  .sum-pill:active, .scope-pick button:active, .tab:active, .rail-item:active, .task-card:active, .search-hit:active {
-    transform: none !important;
-    filter: brightness(0.94);
-  }
-  .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
-  /* 찾아간 메시지는 깜빡이지 않고 잠시 색만 남긴다 */
-  .msg.flash { animation: none !important; background: color-mix(in srgb, #f5c400 20%, transparent); }
+:root:not([data-motion='full']) *,
+:root:not([data-motion='full']) *::before,
+:root:not([data-motion='full']) *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+:root:not([data-motion='full']) .primary:active,
+:root:not([data-motion='full']) .ghost:active,
+:root:not([data-motion='full']) .danger-btn:active,
+:root:not([data-motion='full']) .icon-btn:active,
+:root:not([data-motion='full']) .chip:active,
+:root:not([data-motion='full']) .seg button:active,
+:root:not([data-motion='full']) .sum-pill:active,
+:root:not([data-motion='full']) .scope-pick button:active,
+:root:not([data-motion='full']) .tab:active,
+:root:not([data-motion='full']) .rail-item:active,
+:root:not([data-motion='full']) .task-card:active,
+:root:not([data-motion='full']) .search-hit:active { transform: none !important; filter: brightness(0.94); }
+:root:not([data-motion='full']) .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+:root:not([data-motion='full']) .msg.flash { animation: none !important; background: color-mix(in srgb, #f5c400 20%, transparent); }
 }
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] *::before,
+:root[data-motion='reduce'] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+:root[data-motion='reduce'] .primary:active,
+:root[data-motion='reduce'] .ghost:active,
+:root[data-motion='reduce'] .danger-btn:active,
+:root[data-motion='reduce'] .icon-btn:active,
+:root[data-motion='reduce'] .chip:active,
+:root[data-motion='reduce'] .seg button:active,
+:root[data-motion='reduce'] .sum-pill:active,
+:root[data-motion='reduce'] .scope-pick button:active,
+:root[data-motion='reduce'] .tab:active,
+:root[data-motion='reduce'] .rail-item:active,
+:root[data-motion='reduce'] .task-card:active,
+:root[data-motion='reduce'] .search-hit:active { transform: none !important; filter: brightness(0.94); }
+:root[data-motion='reduce'] .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+:root[data-motion='reduce'] .msg.flash { animation: none !important; background: color-mix(in srgb, #f5c400 20%, transparent); }
 @media (prefers-reduced-transparency: reduce) {
-  .toast { background: #1e242d; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root:not([data-transparency='full']) .toast { background: #1e242d; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+:root[data-transparency='reduce'] .toast { background: #1e242d; -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-contrast: more) {
-  :root { --line: #9aa3af; --text-2: #3a4350; --text-3: #5b6573; }
-  .seg button.on, .chip.on { outline: 1.5px solid currentColor; }
-  .toast { background: #000; }
+:root:not([data-contrast='normal']) { --line: #9aa3af; --text-2: #3a4350; --text-3: #5b6573; }
+:root:not([data-contrast='normal']) .seg button.on,
+:root:not([data-contrast='normal']) .chip.on { outline: 1.5px solid currentColor; }
+:root:not([data-contrast='normal']) .toast { background: #000; }
+}
+:root[data-contrast='more'] { --line: #9aa3af; --text-2: #3a4350; --text-3: #5b6573; }
+:root[data-contrast='more'] .seg button.on,
+:root[data-contrast='more'] .chip.on { outline: 1.5px solid currentColor; }
+:root[data-contrast='more'] .toast { background: #000; }
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast='more'] { --line: #6b7482; --text-2: #d0d5dc; --text-3: #b0b7c1; }
+
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root { --line: #6b7482; --text-2: #d0d5dc; --text-3: #b0b7c1; }
+:root:not([data-contrast='normal']) { --line: #6b7482; --text-2: #d0d5dc; --text-3: #b0b7c1; }
+}
+
+/* ── 내 정보 → 화면 설정 ── */
+.display-set { display: flex; flex-direction: column; gap: 14px; }
+.display-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; align-items: center; }
+.display-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.display-text strong { font-size: var(--fs-base); }
+.display-seg { margin: 0; }
+.display-seg button { min-width: 64px; justify-content: center; }
+.display-now { grid-column: 2; justify-self: center; font-size: var(--fs-sm); }
+@media (max-width: 760px) {
+  .display-row { grid-template-columns: 1fr; row-gap: 8px; }
+  .display-now { grid-column: 1; justify-self: start; }
 }
