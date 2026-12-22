@@ -2910,7 +2910,7 @@ button.stat:hover { border-color: var(--brand); }
 }
 .dash-filters { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .dash-filters .seg { margin-bottom: 0; }
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .kpi {
   display: flex;
   flex-direction: column;
@@ -2925,6 +2925,28 @@ button.stat:hover { border-color: var(--brand); }
 .kpi small { font-size: var(--fs-sm); color: var(--text-3); }
 .kpi.late b { color: var(--danger); }
 .kpi.soon b { color: var(--warn); }
+button.kpi {
+  height: auto; width: 100%; align-items: flex-start; text-align: left; justify-content: flex-start;
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 400; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+button.kpi:hover { border-color: var(--text-3, var(--line)); background: var(--bg-2); }
+.kpi.late { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+.kpi.soon { border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
+.kpi-bar { display: flex; gap: 2px; width: 100%; height: 6px; margin: 4px 0 2px; }
+.kpi-bar .seg-fill { min-width: 3px; }
+
+/* 확인이 필요한 업무 */
+.attn-tabs { margin-bottom: 0; }
+.attn-tabs small { margin-left: 2px; font-weight: 700; }
+.attn-tabs .at-late small { color: var(--danger); }
+.attn-tabs .at-week small { color: var(--warn); }
+.attn-empty { display: flex; align-items: center; gap: 6px; margin: 4px 0; padding: 14px 4px; color: var(--text-2); font-size: var(--fs-md); }
+.attn-empty svg { color: var(--s3); }
+.attn-badge { flex: none; min-width: 68px; font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); }
+.attn-badge.late { color: var(--danger); }
+.attn-badge.soon { color: var(--warn); }
+.attn-badge.review { color: var(--s2); }
 .dash-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
 .dash-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .dash-card-head h2 { font-size: var(--fs-body); }
@@ -3054,7 +3076,6 @@ a.late-row:hover { background: var(--bg-2); }
 .late-meta { flex: none; display: flex; align-items: center; gap: 8px; }
 
 @media (max-width: 1100px) {
-  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dash-grid { grid-template-columns: 1fr; }
 }
 

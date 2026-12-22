@@ -163,6 +163,12 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
     [d.people, person],
   );
   const maxOpen = Math.max(1, ...people.map((p) => p.open));
+  const [tab, setTab] = useState<AttnTab | null>(null);
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const see = (k: AttnTab) => {
+    setTab(k);
+    jump('dash-attn');
+  };
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const hasWork = people.filter((r) => r.open || r.done);
   const allOpen = hasWork.length > 0 && hasWork.every((r) => open.has(r.id));
@@ -177,15 +183,26 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
   return (
     <>
       <div className="kpis">
-        <Kpi label="진행 중" value={t.open} sub={`할 일 ${t.todo} · 진행 ${t.doing} · 검토 ${t.review}`} />
-        <Kpi label="마감 지남" value={t.late} tone={t.late ? 'late' : undefined} sub={t.late ? '아래 목록 확인' : '없음'} />
-        <Kpi label="이번 주 마감" value={t.due_week} tone={t.due_week ? 'soon' : undefined} />
-        <Kpi label={`최근 ${days}일 완료`} value={t.done} sub={`새로 생긴 업무 ${t.created}건`} />
-        <Kpi label="기한 내 완료율" value={onTime === null ? '—' : onTime + '%'} sub={t.done ? `늦게 완료 ${t.done_late}건` : '완료한 업무 없음'} />
-        <Kpi label="평균 처리 기간" value={t.avg_days === null ? '—' : t.avg_days + '일'} sub="만든 날부터 완료까지" />
+        <Kpi
+          label="진행 중"
+          value={t.open}
+          sub={`할 일 ${t.todo} · 진행 ${t.doing} · 검토 ${t.review}`}
+          onClick={() => jump('dash-people')}
+          bar={t.open ? [t.doing, t.review, t.todo] : undefined}
+        />
+        <Kpi label="마감 지남" value={t.late} tone={t.late ? 'late' : undefined} sub={t.late ? '바로 확인이 필요해요' : '없어요'} onClick={() => see('late')} />
+        <Kpi label="이번 주 마감" value={t.due_week} tone={t.due_week ? 'soon' : undefined} sub={t.due_week ? '일요일까지' : '없어요'} onClick={() => see('week')} />
+        <Kpi
+          label={`최근 ${days}일 완료`}
+          value={t.done}
+          sub={t.done ? `기한 내 ${onTime}%${t.avg_days !== null ? ` · 평균 ${t.avg_days}일` : ''}` : `새로 생긴 업무 ${t.created}건`}
+          onClick={() => jump('dash-trend')}
+        />
       </div>
 
-      <section className="dash-card">
+      <Attention d={d} people={people} tab={tab} setTab={setTab} />
+
+      <section className="dash-card" id="dash-people">
         <header className="dash-card-head">
           <h2>담당자별 업무량</h2>
           <span className="row dash-head-tools">
@@ -264,7 +281,7 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
         )}
       </section>
 
-      <div className="dash-grid">
+      <div className="dash-grid" id="dash-trend">
         <section className="dash-card">
           <header className="dash-card-head">
             <h2>주간 추이</h2>
@@ -307,57 +324,6 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
         </section>
       </div>
 
-      <section className="dash-card">
-        <header className="dash-card-head">
-          <h2>
-            마감 지난 업무 <span className="muted">{d.late_tasks.length}</span>
-          </h2>
-        </header>
-        {d.late_tasks.length === 0 ? (
-          <p className="muted">마감이 지난 업무가 없어요.</p>
-        ) : (
-          <ul className="late-list">
-            {d.late_tasks.map((x) => {
-              const pr = projectOf(projects, x.project_id);
-              const a = person(x.assignee_id);
-              const body = (
-                <>
-                  <span className="late-days">
-                    <Icon name="clock" size={13} /> {daysLate(x.due_at)}일 지남
-                  </span>
-                  <span className="grow min0 late-title">
-                    {pr && <ProjectTag p={pr} small />}
-                    <span className="ellipsis">{x.title}</span>
-                  </span>
-                  <span className="late-meta">
-                    <small className="muted">{STATUS_LABEL[x.status]}</small>
-                    {(x.priority === 'high' || x.priority === 'urgent') && <span className={'tag p-' + x.priority}>{PRIORITY_LABEL[x.priority]}</span>}
-                    <span className="tt-person">
-                      <Avatar p={a} size={20} />
-                      <small>{a ? displayName(a) : '담당자 없음'}</small>
-                    </span>
-                  </span>
-                </>
-              );
-              return (
-                <li key={x.id}>
-                  {x.can_open ? (
-                    <a href={'#/task/' + x.id} className="late-row">
-                      {body}
-                    </a>
-                  ) : (
-                    <div className="late-row locked" title="요청자·담당자·참조자만 열어 볼 수 있어요">
-                      <Icon name="lock" size={14} className="muted" />
-                      {body}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {d.late_tasks.some((x) => !x.can_open) && <p className="muted small">자물쇠가 없는 업무만 열 수 있어요. 나머지는 요청자·담당자·참조자만 열어 볼 수 있어요.</p>}
-      </section>
     </>
   );
 }
@@ -474,13 +440,150 @@ function WorkSummary({ r, days, expanded, onToggle }: { r: PersonRow; days: numb
   );
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: number | string; sub?: string; tone?: 'late' | 'soon' }) {
+function Kpi({
+  label,
+  value,
+  sub,
+  tone,
+  onClick,
+  bar,
+}: {
+  label: string;
+  value: number | string;
+  sub?: string;
+  tone?: 'late' | 'soon';
+  onClick?: () => void;
+  bar?: [number, number, number];
+}) {
   return (
-    <div className={'kpi' + (tone ? ' ' + tone : '')}>
+    <button type="button" className={'kpi' + (tone ? ' ' + tone : '')} onClick={onClick}>
       <span className="kpi-label">{label}</span>
       <b>{value}</b>
+      {bar && (
+        <span className="kpi-bar" aria-hidden="true">
+          {bar[0] > 0 && <i className="seg-fill s1" style={{ flexGrow: bar[0] }} />}
+          {bar[1] > 0 && <i className="seg-fill s2" style={{ flexGrow: bar[1] }} />}
+          {bar[2] > 0 && <i className="seg-fill s3" style={{ flexGrow: bar[2] }} />}
+        </span>
+      )}
       {sub && <small>{sub}</small>}
-    </div>
+    </button>
+  );
+}
+
+type AttnTab = 'late' | 'week' | 'review';
+type AttnItem = {
+  id: string;
+  title: string;
+  assignee_id: string | null;
+  due_at: string | null;
+  priority: Priority;
+  project_id: string | null;
+  status: TaskStatus;
+  can_open: boolean;
+};
+
+/** 다음 주 월요일 0시 (이번 주 마감 기준) */
+function weekEnd() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  return d.getTime();
+}
+
+function dueBadge(k: AttnTab, x: AttnItem) {
+  if (k === 'late' && x.due_at) return <span className="attn-badge late">{daysLate(x.due_at)}일 지남</span>;
+  if (k === 'review') return <span className="attn-badge review">검토 요청</span>;
+  if (!x.due_at) return <span className="attn-badge">기한 없음</span>;
+  const d = new Date(x.due_at);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const n = Math.floor((new Date(d).setHours(0, 0, 0, 0) - today.getTime()) / 864e5);
+  return <span className="attn-badge soon">{n <= 0 ? '오늘' : n === 1 ? '내일' : `${'일월화수목금토'[d.getDay()]}요일`}</span>;
+}
+
+/** 지금 손봐야 할 업무: 마감 지남 / 이번 주 마감 / 검토 대기 */
+function Attention({ d, people, tab, setTab }: { d: Dash; people: PersonRow[]; tab: AttnTab | null; setTab: (k: AttnTab) => void }) {
+  const { person } = useStore();
+  const projects = useProjects();
+  const lists = useMemo(() => {
+    const end = weekEnd();
+    const now = Date.now();
+    const all: AttnItem[] = people.flatMap((r) => (r.tasks ?? []).map((x) => ({ ...x, assignee_id: r.id })));
+    const byDue = (a: AttnItem, b: AttnItem) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity);
+    return {
+      late: d.late_tasks as AttnItem[],
+      week: all.filter((x) => x.due_at && Date.parse(x.due_at) >= now && Date.parse(x.due_at) < end).sort(byDue),
+      review: all.filter((x) => x.status === 'review').sort(byDue),
+    };
+  }, [d.late_tasks, people]);
+  const counts = { late: d.totals.late, week: d.totals.due_week, review: d.totals.review };
+  const cur: AttnTab = tab ?? (counts.late ? 'late' : counts.week ? 'week' : 'review');
+  const items = lists[cur];
+  const TABS: [AttnTab, string][] = [
+    ['late', '마감 지남'],
+    ['week', '이번 주 마감'],
+    ['review', '검토 대기'],
+  ];
+  const empty = { late: '마감이 지난 업무가 없어요.', week: '이번 주에 마감되는 업무가 없어요.', review: '검토를 기다리는 업무가 없어요.' };
+
+  return (
+    <section className="dash-card attn" id="dash-attn">
+      <header className="dash-card-head">
+        <h2>확인이 필요한 업무</h2>
+        <div className="seg sm attn-tabs" role="tablist" aria-label="확인이 필요한 업무">
+          {TABS.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={cur === k} className={(cur === k ? 'on ' : '') + 'at-' + k} onClick={() => setTab(k)}>
+              {label} <small>{counts[k]}</small>
+            </button>
+          ))}
+        </div>
+      </header>
+      {items.length === 0 ? (
+        <p className="attn-empty">
+          <Icon name="check" size={16} /> {empty[cur]}
+        </p>
+      ) : (
+        <ul className="late-list">
+          {items.slice(0, 12).map((x) => {
+            const pr = projectOf(projects, x.project_id);
+            const a = person(x.assignee_id);
+            const body = (
+              <>
+                {dueBadge(cur, x)}
+                <span className="grow min0 late-title">
+                  {pr && <ProjectTag p={pr} small />}
+                  <span className="ellipsis">{x.title}</span>
+                </span>
+                <span className="late-meta">
+                  {cur !== 'review' && <small className="muted">{STATUS_LABEL[x.status]}</small>}
+                  {(x.priority === 'high' || x.priority === 'urgent') && <span className={'tag p-' + x.priority}>{PRIORITY_LABEL[x.priority]}</span>}
+                  <span className="tt-person">
+                    <Avatar p={a} size={20} />
+                    <small>{a ? displayName(a) : '담당자 없음'}</small>
+                  </span>
+                </span>
+              </>
+            );
+            return (
+              <li key={x.id}>
+                {x.can_open ? (
+                  <a href={'#/task/' + x.id} className="late-row">
+                    {body}
+                  </a>
+                ) : (
+                  <div className="late-row locked" title="요청자·담당자·참조자만 열어 볼 수 있어요">
+                    {body}
+                    <Icon name="lock" size={13} className="muted" />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {counts[cur] > Math.min(items.length, 12) && <p className="muted small">외 {counts[cur] - Math.min(items.length, 12)}건은 담당자별 목록에서 볼 수 있어요.</p>}
+    </section>
   );
 }
 
