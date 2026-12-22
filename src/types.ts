@@ -13,6 +13,7 @@ export interface Profile {
   quiet_after_hours: boolean;
   /** 매주 월요일 아침 업무 요약 알림 */
   weekly_summary?: boolean;
+  message_preview?: 'full' | 'sender' | 'off';
   /** 부재 상태: 휴가·외근·출장·교육·재택·병가 */
   away_kind?: AwayKind | null;
   /** 이 날부터(포함) */

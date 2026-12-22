@@ -15,6 +15,7 @@ import MePage from './pages/MePage';
 import SearchPage from './pages/SearchPage';
 import DashboardPage from './pages/DashboardPage';
 import InstallHint from './components/InstallHint';
+import MessagePopups from './components/MessagePopups';
 
 export default function App() {
   const { session, me, setMe, ready, reload } = useAuth();
@@ -227,6 +228,7 @@ function Shell() {
           <span>내 정보</span>
         </button>
       </nav>
+      <MessagePopups />
       {toastText && (
         <div className="toast" role="status">
           {toastText}

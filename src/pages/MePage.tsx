@@ -117,6 +117,48 @@ export default function MePage() {
       </section>
 
       <section className="settings-block">
+        <p className="field-label">새 메시지 알림</p>
+        <div className="preview-pick" role="radiogroup" aria-label="새 메시지 알림">
+          {(
+            [
+              ['full', '보낸 사람과 내용', '누가 보냈는지와 메시지 내용 앞부분을 보여 줘요.'],
+              ['sender', '보낸 사람만', '누가 보냈는지만 보여 주고 내용은 숨겨요.'],
+              ['off', '띄우지 않기', '화면에 팝업을 띄우지 않아요.'],
+            ] as const
+          ).map(([v, label, desc]) => {
+            const cur = me.message_preview ?? 'full';
+            return (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={cur === v}
+                className={cur === v ? 'on' : ''}
+                onClick={async () => {
+                  if (cur === v) return;
+                  const prev = me;
+                  setMe({ ...me, message_preview: v });
+                  const { data, error } = await supabase.from('profiles').update({ message_preview: v }).eq('id', me.id).select().single();
+                  if (error) {
+                    setMe(prev);
+                    return toast(errText(error));
+                  }
+                  setMe(data as Profile);
+                }}
+              >
+                <strong>{label}</strong>
+                <small>{desc}</small>
+              </button>
+            );
+          })}
+        </div>
+        <small className="muted block preview-note">
+          다른 사람이 메시지를 보내면 화면 오른쪽 위(휴대폰은 위쪽)에 잠깐 떠요. 지금 보고 있는 방과 알림을 끈 방은 띄우지 않아요. 휴대폰 푸시 알림도
+          ‘보낸 사람과 내용’일 때만 내용을 보여 줘요.
+        </small>
+      </section>
+
+      <section className="settings-block">
         <p className="field-label">업무 요약</p>
         <label className="check-row">
           <input

@@ -225,7 +225,9 @@ export function useMentionText() {
     [...picked]
       .sort((a, b) => b.name.length - a.name.length)
       .forEach(({ name, id }) => {
-        out = out.split('@' + name).join(`@[${name}](${id})`);
+        // 이름에 [ ] ( ) 가 있으면(예: 김미영[사업통합관리팀]) 멘션 표시가 깨져 알림이 안 가므로 빼고 적는다
+        const safe = name.replace(/[[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+        out = out.split('@' + name).join(`@[${safe}](${id})`);
       });
     return out.trim();
   };
