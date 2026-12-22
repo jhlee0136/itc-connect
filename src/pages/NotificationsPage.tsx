@@ -90,6 +90,17 @@ export default function NotificationsPage() {
     await load();
     reloadUnread();
   };
+  // 완전히 지우기 (되돌릴 수 없음)
+  const remove = async (ids: number[]) => {
+    if (!ids.length) return;
+    setList((l) => l?.filter((n) => !ids.includes(n.id)) ?? l);
+    setHidden((h) => h.filter((n) => !ids.includes(n.id)));
+    const { error } = await supabase.from('notifications').delete().in('id', ids).eq('user_id', me.id);
+    if (error) toast('지우지 못했어요.');
+    else toast(ids.length > 1 ? `알림 ${ids.length}개를 지웠어요.` : '알림을 지웠어요.');
+    await load();
+    reloadUnread();
+  };
   const unhide = async (n: Noti) => {
     setHidden((h) => h.filter((x) => x.id !== n.id));
     await supabase.from('notifications').update({ hidden_at: null }).eq('id', n.id).eq('user_id', me.id);
@@ -190,9 +201,14 @@ export default function NotificationsPage() {
                   <time className="muted small">{shortTime(n.created_at)}</time>
                 </span>
               </button>
-              <button type="button" className="icon-btn sm noti-hide" aria-label="이 알림 숨기기" title="숨기기" onClick={() => hide([n.id])}>
-                <Icon name="close" size={14} />
-              </button>
+              <span className="noti-acts">
+                <button type="button" className="icon-btn sm" aria-label="이 알림 숨기기" title="숨기기" onClick={() => hide([n.id])}>
+                  <Icon name="eye-off" size={14} />
+                </button>
+                <button type="button" className="icon-btn sm danger-ic" aria-label="이 알림 지우기" title="지우기" onClick={() => remove([n.id])}>
+                  <Icon name="trash" size={14} />
+                </button>
+              </span>
             </li>
           );
         })}
@@ -202,6 +218,19 @@ export default function NotificationsPage() {
           <button type="button" className="link small" onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden}>
             {showHidden ? '숨긴 알림 접기' : `숨긴 알림 ${hiddenCount}개 보기`}
           </button>
+          {showHidden && hidden.length > 0 && (
+            <div className="hidden-tools">
+              <button
+                type="button"
+                className="ghost sm danger-text"
+                onClick={() => {
+                  if (window.confirm(`숨긴 알림 ${hidden.length}개를 모두 지울까요? 지운 알림은 되돌릴 수 없어요.`)) remove(hidden.map((n) => n.id));
+                }}
+              >
+                <Icon name="trash" size={14} /> 숨긴 알림 모두 지우기
+              </button>
+            </div>
+          )}
           {showHidden && (
             <ul className="noti-list hidden-list">
               {hidden.map((n) => (
@@ -215,9 +244,14 @@ export default function NotificationsPage() {
                       {n.body && <span className="noti-body">{plainText(n.body)}</span>}
                       <time className="muted small">{shortTime(n.created_at)}</time>
                     </span>
-                    <button type="button" className="ghost sm" onClick={() => unhide(n)}>
-                      다시 보이기
-                    </button>
+                    <span className="hidden-acts">
+                      <button type="button" className="ghost sm" onClick={() => unhide(n)}>
+                        다시 보이기
+                      </button>
+                      <button type="button" className="icon-btn sm danger-ic" aria-label="이 알림 지우기" title="지우기" onClick={() => remove([n.id])}>
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </span>
                   </div>
                 </li>
               ))}
