@@ -34,16 +34,67 @@ const ICON: Record<string, string> = {
 };
 
 type Filter = 'all' | 'unread' | 'mention' | 'task';
+/** 이 날수보다 오래되고 읽은 알림을 '오래된 알림'으로 본다 */
+const OLD_DAYS = 7;
+const isOld = (n: Noti) => !!n.read_at && Date.now() - new Date(n.created_at).getTime() > OLD_DAYS * 864e5;
 
 export default function NotificationsPage() {
-  const { me, person, reloadUnread } = useStore();
+  const { me, person, reloadUnread, toast } = useStore();
   const [list, setList] = useState<Noti[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  const [showHidden, setShowHidden] = useState(false);
+  const [hidden, setHidden] = useState<Noti[]>([]);
+  const [hiddenCount, setHiddenCount] = useState(0);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('notifications').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200);
-    setList((data as Noti[]) ?? []);
+    const [vis, cnt] = await Promise.all([
+      supabase.from('notifications').select('*').eq('user_id', me.id).is('hidden_at', null).order('created_at', { ascending: false }).limit(200),
+      supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', me.id).not('hidden_at', 'is', null),
+    ]);
+    if (vis.error) {
+      // 숨김 칸(hidden_at)이 아직 DB에 없으면 예전처럼 모두 불러온다
+      const { data } = await supabase.from('notifications').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(200);
+      setList((data as Noti[]) ?? []);
+      setHiddenCount(0);
+      return;
+    }
+    setList((vis.data as Noti[]) ?? []);
+    setHiddenCount(cnt.count ?? 0);
   }, [me.id]);
+
+  const loadHidden = useCallback(async () => {
+    const { data } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', me.id)
+      .not('hidden_at', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    setHidden((data as Noti[]) ?? []);
+  }, [me.id]);
+  useEffect(() => {
+    if (showHidden) loadHidden();
+  }, [showHidden, loadHidden, hiddenCount]);
+
+  // 숨기면 읽은 것으로도 처리 (안 읽음 숫자에 남지 않게)
+  const hide = async (ids: number[]) => {
+    if (!ids.length) return;
+    const now = new Date().toISOString();
+    setList((l) => l?.filter((n) => !ids.includes(n.id)) ?? l);
+    const { error } = await supabase.from('notifications').update({ hidden_at: now }).in('id', ids).eq('user_id', me.id);
+    if (error) {
+      toast('숨기지 못했어요.');
+      return load();
+    }
+    await supabase.from('notifications').update({ read_at: now }).in('id', ids).eq('user_id', me.id).is('read_at', null);
+    await load();
+    reloadUnread();
+  };
+  const unhide = async (n: Noti) => {
+    setHidden((h) => h.filter((x) => x.id !== n.id));
+    await supabase.from('notifications').update({ hidden_at: null }).eq('id', n.id).eq('user_id', me.id);
+    load();
+  };
 
   useEffect(() => {
     load();
@@ -70,6 +121,7 @@ export default function NotificationsPage() {
     reloadUnread();
   };
 
+  const oldOnes = (list ?? []).filter(isOld);
   const shown = (list ?? []).filter((n) =>
     filter === 'unread' ? !n.read_at : filter === 'mention' ? n.type === 'mention' || n.type === 'reply' : filter === 'task' ? n.type.startsWith('task') : true,
   );
@@ -100,6 +152,17 @@ export default function NotificationsPage() {
           <Icon name="check" size={15} /> 모두 읽음
         </button>
       </div>
+      {oldOnes.length > 0 && (
+        <div className="noti-old">
+          <Icon name="clock" size={15} />
+          <span className="grow">
+            {OLD_DAYS}일 지난 읽은 알림 <b>{oldOnes.length}</b>개
+          </span>
+          <button type="button" className="ghost sm" onClick={() => hide(oldOnes.map((n) => n.id))}>
+            오래된 알림 숨기기
+          </button>
+        </div>
+      )}
       {!list && <Spinner />}
       {list && shown.length === 0 && (
         <div className="noti-empty">
@@ -112,7 +175,7 @@ export default function NotificationsPage() {
         {shown.map((n) => {
           const actor = person(n.actor_id);
           return (
-            <li key={n.id}>
+            <li key={n.id} className="noti-li">
               <button type="button" className={'noti' + (n.read_at ? '' : ' unread')} onClick={() => open(n)}>
                 {actor ? (
                   <Avatar p={actor} size={36} />
@@ -127,10 +190,41 @@ export default function NotificationsPage() {
                   <time className="muted small">{shortTime(n.created_at)}</time>
                 </span>
               </button>
+              <button type="button" className="icon-btn sm noti-hide" aria-label="이 알림 숨기기" title="숨기기" onClick={() => hide([n.id])}>
+                <Icon name="close" size={14} />
+              </button>
             </li>
           );
         })}
       </ul>
+      {hiddenCount > 0 && (
+        <div className="noti-hidden">
+          <button type="button" className="link small" onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden}>
+            {showHidden ? '숨긴 알림 접기' : `숨긴 알림 ${hiddenCount}개 보기`}
+          </button>
+          {showHidden && (
+            <ul className="noti-list hidden-list">
+              {hidden.map((n) => (
+                <li key={n.id} className="noti-li">
+                  <div className="noti hidden">
+                    <span className="noti-icon">
+                      <Icon name={ICON[n.type] ?? 'bell'} size={18} />
+                    </span>
+                    <span className="grow min0">
+                      <strong>{n.title}</strong>
+                      {n.body && <span className="noti-body">{plainText(n.body)}</span>}
+                      <time className="muted small">{shortTime(n.created_at)}</time>
+                    </span>
+                    <button type="button" className="ghost sm" onClick={() => unhide(n)}>
+                      다시 보이기
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

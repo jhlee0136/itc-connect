@@ -221,5 +221,7 @@ export interface Noti {
   body: string;
   link: string | null;
   read_at: string | null;
+  /** 숨긴 알림 (목록에서 뺌) */
+  hidden_at?: string | null;
   created_at: string;
 }

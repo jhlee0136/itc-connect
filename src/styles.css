@@ -3503,7 +3503,7 @@ small, .small { line-height: 1.4; }
   flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
   background: color-mix(in srgb, #f59f00 18%, transparent); color: #c77700;
 }
-.msg-pop.noti .msg-pop-head strong { max-width: 100%; }
+.msg-pop.is-noti .msg-pop-head strong { max-width: 100%; }
 @media (max-width: 760px) {
   .msg-pops { top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; left: 8px; width: auto; }
   @keyframes msg-pop-down { from { opacity: 0; transform: translateY(-16px); } }
@@ -3548,3 +3548,21 @@ small, .small { line-height: 1.4; }
   background: color-mix(in srgb, var(--brand) 6%, var(--bg));
 }
 .place-picked > svg { flex: none; color: var(--brand); }
+
+/* 알림 숨기기 */
+.noti-li { position: relative; }
+.noti-li > .noti { padding-right: 44px; }
+.noti-hide { position: absolute; top: 10px; right: 6px; opacity: 0; color: var(--text-3, var(--text-2)); }
+.noti-li:hover .noti-hide, .noti-hide:focus-visible { opacity: 1; }
+@media (hover: none) { .noti-hide { opacity: 0.6; } }
+.noti-old {
+  display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 8px 8px 8px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text-2); font-size: var(--fs-md);
+}
+.noti-old b { color: var(--text); }
+.noti-hidden { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.noti-hidden > .link { display: block; margin: 0 auto; }
+.hidden-list { margin-top: 8px; }
+.noti.hidden { align-items: center; opacity: 0.75; cursor: default; }
+.noti.hidden:hover { background: none; }
+.hidden-list .noti-li > .noti { padding-right: 10px; }

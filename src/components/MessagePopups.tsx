@@ -124,7 +124,7 @@ export default function MessagePopups() {
         if (p.noti) {
           const nt = p.noti;
           return (
-            <div key={p.key} className="msg-pop noti" onMouseEnter={() => hold(p.key)} onMouseLeave={() => arm(p.key)} onFocus={() => hold(p.key)} onBlur={() => arm(p.key)}>
+            <div key={p.key} className="msg-pop is-noti" onMouseEnter={() => hold(p.key)} onMouseLeave={() => arm(p.key)} onFocus={() => hold(p.key)} onBlur={() => arm(p.key)}>
               <button
                 type="button"
                 className="msg-pop-main"
