@@ -2826,6 +2826,8 @@ button.stat:hover { border-color: var(--brand); }
 .tt-title { display: flex; align-items: center; gap: 8px; }
 .tt-title a { flex: 0 1 auto; min-width: 0; color: var(--text); font-weight: 600; text-decoration: none; display: block; }
 .tt-sub { display: flex; align-items: center; gap: 6px; flex: none; }
+.tt-tag { flex: none; display: inline-flex; }
+.late-title .proj-tag { flex: none; }
 .tt-sub:empty { display: none; }
 .tt-person { display: flex; align-items: center; gap: 6px; }
 .tt-person small { color: var(--text-2); }

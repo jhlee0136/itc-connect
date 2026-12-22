@@ -277,8 +277,8 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
                     <Icon name="clock" size={13} /> {daysLate(x.due_at)}일 지남
                   </span>
                   <span className="grow min0 late-title">
-                    <span className="ellipsis">{x.title}</span>
                     {pr && <ProjectTag p={pr} small />}
+                    <span className="ellipsis">{x.title}</span>
                   </span>
                   <span className="late-meta">
                     <small className="muted">{STATUS_LABEL[x.status]}</small>

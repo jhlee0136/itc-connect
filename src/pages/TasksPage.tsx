@@ -380,11 +380,15 @@ function TaskList({ tasks, emptyText }: { tasks: Task[]; emptyText?: string }) {
               </select>
             </span>
             <span role="cell" className="tt-title min0">
+              {p && (
+                <span className="tt-tag">
+                  <ProjectTag p={p} small />
+                </span>
+              )}
               <a href={'#/task/' + t.id} className="ellipsis" onClick={(e) => e.stopPropagation()}>
                 {t.title}
               </a>
               <span className="tt-sub">
-                {p && <ProjectTag p={p} small />}
                 {!!checks.length && (
                   <span className={'check-count' + (checks.every((c) => c.done) ? ' full' : '')} title="세부 할 일">
                     <Icon name="check" size={12} /> {checks.filter((c) => c.done).length}/{checks.length}
