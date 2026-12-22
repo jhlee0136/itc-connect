@@ -3293,6 +3293,20 @@ a.late-row:hover { background: var(--bg-2); }
 .scope-pick button.on { border-color: var(--brand); background: var(--brand-soft, #e8effa); }
 .scope-pick button.on svg { color: var(--brand); }
 .scope-pick button:disabled { opacity: .5; cursor: not-allowed; }
+.scope-pick.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.scope-pick.three button { min-width: 0; }
+
+/* 점심 모임 공개 범위 */
+.lunch-scope-row { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
+.lunch-scope {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
+  background: var(--bg-2); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lunch-scope.team { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+.lunch-scope.invite { background: color-mix(in srgb, #8a5cf6 14%, transparent); color: #6d43d9; }
+.invite-pick { display: grid; gap: 6px; margin-top: 10px; }
+.invite-pick .picker-list { max-height: 220px; }
 
 /* ── 대화: 오른쪽 클릭 메뉴 ── */
 .ctx-veil { position: fixed; inset: 0; z-index: 90; }
@@ -3510,4 +3524,8 @@ small, .small { line-height: 1.4; }
 .preview-note { margin-top: 8px; }
 @media (max-width: 760px) {
   .preview-pick { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .scope-pick.three { grid-template-columns: 1fr; }
 }

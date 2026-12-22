@@ -204,8 +204,13 @@ export interface LunchGroup {
   max_members: number | null;
   /** 장소 투표 중이면 true. 마감하면 place_* 가 정해진다 */
   voting: boolean;
+  /** 공개 범위: team = 같은 부서만, open = 누구나, invite = 초대한 사람만 */
+  scope: LunchScope;
+  /** 팀 점심이면 만든 사람의 부서 (서버가 정함) */
+  department: string | null;
   created_at: string;
 }
+export type LunchScope = 'team' | 'open' | 'invite';
 
 export interface Noti {
   id: number;

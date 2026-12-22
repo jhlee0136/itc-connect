@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
-import type { LunchGroup } from '../types';
-import { Avatar, Empty, Icon, Modal, Spinner } from '../ui';
+import type { LunchGroup, LunchScope } from '../types';
+import { Avatar, Empty, Icon, Modal, PersonPicker, Spinner } from '../ui';
 import { clock, displayName, sameDay } from '../util';
 
 // 인하공업전문대학
@@ -56,7 +56,64 @@ type Group = LunchGroup & {
   lunch_members: { user_id: string }[];
   lunch_candidates: Candidate[];
   lunch_votes: { user_id: string; candidate_id: string }[];
+  lunch_invites: { user_id: string }[];
 };
+
+/** 모임 카드에 붙는 공개 범위 표시 */
+function ScopeTag({ g }: { g: Group }) {
+  if (g.scope === 'team') return <span className="lunch-scope team" title="같은 부서만 보고 참여해요">팀 · {g.department}</span>;
+  if (g.scope === 'invite')
+    return (
+      <span className="lunch-scope invite" title="초대받은 사람만 보고 참여해요">
+        <Icon name="lock" size={11} /> 초대 {g.lunch_invites.length}명
+      </span>
+    );
+  return <span className="lunch-scope open">누구나</span>;
+}
+
+/** 공개 범위 고르기: 팀 점심(기본) / 누구나 / 초대한 사람만 */
+function ScopeField({
+  scope,
+  setScope,
+  invitees,
+  setInvitees,
+}: {
+  scope: LunchScope;
+  setScope: (s: LunchScope) => void;
+  invitees: string[];
+  setInvitees: (ids: string[]) => void;
+}) {
+  const { me, people } = useStore();
+  const myDept = me.department?.trim();
+  const others = people.filter((p) => p.status === 'approved' && p.id !== me.id);
+  const opts: [LunchScope, string, string, string, boolean][] = [
+    ['team', 'people', '팀 점심', myDept ? `${myDept}만` : '내 정보에 부서가 없어요', !myDept],
+    ['open', 'megaphone', '누구나', '모든 직원이 보고 참여', false],
+    ['invite', 'lock', '초대만', '고른 사람만 보고 참여', false],
+  ];
+  return (
+    <div className="field">
+      <span>누구와 먹을까요?</span>
+      <div className="scope-pick three" role="radiogroup" aria-label="공개 범위">
+        {opts.map(([v, icon, label, sub, off]) => (
+          <button key={v} type="button" role="radio" aria-checked={scope === v} className={scope === v ? 'on' : ''} disabled={off} onClick={() => setScope(v)}>
+            <Icon name={icon} size={18} />
+            <strong>{label}</strong>
+            <small>{sub}</small>
+          </button>
+        ))}
+      </div>
+      {scope === 'invite' && (
+        <div className="invite-pick">
+          <small className="muted">{invitees.length ? `${invitees.length}명 초대` : '함께할 사람을 골라 주세요.'}</small>
+          <PersonPicker people={others} selected={invitees} onChange={setInvitees} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const defaultScope = (dept: string | null | undefined): LunchScope => (dept?.trim() ? 'team' : 'invite');
 const lastCat = (p: Place) => p.category_name.split(' > ').slice(-1)[0];
 
 export default function LunchPage() {
@@ -65,6 +122,7 @@ export default function LunchPage() {
   const [place, setPlace] = useState<Partial<Place> | null>(null);
   const [basket, setBasket] = useState<Place[]>([]);
   const [voteOpen, setVoteOpen] = useState(false);
+  const [inviteFor, setInviteFor] = useState<Group | null>(null);
   const toggleCand = (p: Place) =>
     setBasket((b) => (b.some((x) => x.id === p.id) ? b.filter((x) => x.id !== p.id) : b.length >= 6 ? (toast('후보는 6곳까지예요.'), b) : [...b, p]));
 
@@ -73,7 +131,7 @@ export default function LunchPage() {
     start.setHours(0, 0, 0, 0);
     const { data } = await supabase
       .from('lunch_groups')
-      .select('*, lunch_members(user_id), lunch_candidates(*), lunch_votes(user_id, candidate_id)')
+      .select('*, lunch_members(user_id), lunch_candidates(*), lunch_votes(user_id, candidate_id), lunch_invites(user_id)')
       .gte('meet_at', start.toISOString())
       .order('meet_at');
     setGroups((data as Group[]) ?? []);
@@ -86,6 +144,7 @@ export default function LunchPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lunch_groups' }, load)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lunch_members' }, load)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lunch_votes' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lunch_invites' }, load)
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
@@ -151,7 +210,7 @@ export default function LunchPage() {
           {!groups && <Spinner />}
           {groups?.length === 0 && (
             <Empty icon="lunch" title="아직 모임이 없어요">
-              지도에서 식당을 골라 첫 모임을 열어 보세요.
+              지도에서 식당을 골라 첫 모임을 열어 보세요. 팀 점심과 초대 모임은 함께할 수 있는 사람에게만 보여요.
             </Empty>
           )}
           <ul className="card-list">
@@ -160,7 +219,19 @@ export default function LunchPage() {
               const joined = ids.includes(me.id);
               const full = g.max_members != null && ids.length >= g.max_members;
               const d = new Date(g.meet_at);
-              if (g.voting) return <VoteCard key={g.id} g={g} meId={me.id} isAdmin={me.role === 'admin'} onVote={vote} onClose={closeVote} onChanged={load} />;
+              if (g.voting)
+                return (
+                  <VoteCard
+                    key={g.id}
+                    g={g}
+                    meId={me.id}
+                    isAdmin={me.role === 'admin'}
+                    onVote={vote}
+                    onClose={closeVote}
+                    onChanged={load}
+                    onInvite={() => setInviteFor(g)}
+                  />
+                );
               return (
                 <li key={g.id} className="card">
                   <div className="card-head">
@@ -173,6 +244,14 @@ export default function LunchPage() {
                     <span className={'tag' + (full ? '' : ' ok')}>
                       {g.max_members != null ? `${ids.length}/${g.max_members}` : `${ids.length}명`}
                     </span>
+                  </div>
+                  <div className="lunch-scope-row">
+                    <ScopeTag g={g} />
+                    {g.scope === 'invite' && g.created_by === me.id && (
+                      <button type="button" className="link small" onClick={() => setInviteFor(g)}>
+                        초대 추가
+                      </button>
+                    )}
                   </div>
                   {g.note && <p>{g.note}</p>}
                   <div className="avatars">
@@ -216,6 +295,7 @@ export default function LunchPage() {
         </section>
       </div>
       {place && <GroupForm place={place} onClose={() => setPlace(null)} onDone={load} />}
+      {inviteFor && <InviteForm g={inviteFor} onClose={() => setInviteFor(null)} onDone={load} />}
       {voteOpen && (
         <VoteForm
           cands={basket}
@@ -389,6 +469,9 @@ function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose:
   const [date, setDate] = useState(() => ymd(new Date()));
   const [time, setTime] = useState('12:00');
   const [note, setNote] = useState('');
+  const [scope, setScope] = useState<LunchScope>(() => defaultScope(me.department));
+  const [invitees, setInvitees] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
     <Modal
@@ -403,22 +486,37 @@ function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose:
           <button
             type="button"
             className="primary"
-            disabled={!name.trim()}
+            disabled={busy || !name.trim() || (scope === 'invite' && invitees.length === 0)}
             onClick={async () => {
               const [y, mo, dd] = date.split('-').map(Number);
               const [h, m] = time.split(':').map(Number);
               const at = new Date(y, mo - 1, dd, h, m, 0, 0);
               if (Number.isNaN(at.getTime())) return setErr('날짜와 시각을 골라 주세요.');
               if (at.getTime() < Date.now()) return setErr('이미 지난 시각이에요.');
-              const { error } = await supabase.from('lunch_groups').insert({
-                created_by: me.id,
-                place_name: name.trim(),
-                place_id: place.id ?? null,
-                place_address: place.road_address_name || place.address_name || null,
-                place_url: place.place_url ?? null,
-                note: note.trim(),
-                meet_at: at.toISOString(),
-              });
+              setBusy(true);
+              const { data, error } = await supabase
+                .from('lunch_groups')
+                .insert({
+                  created_by: me.id,
+                  place_name: name.trim(),
+                  place_id: place.id ?? null,
+                  place_address: place.road_address_name || place.address_name || null,
+                  place_url: place.place_url ?? null,
+                  note: note.trim(),
+                  meet_at: at.toISOString(),
+                  scope,
+                })
+                .select('id')
+                .single();
+              if (!error && scope === 'invite') {
+                const r = await supabase.rpc('invite_lunch', { p_group: (data as { id: string }).id, p_users: invitees });
+                if (r.error) {
+                  setBusy(false);
+                  onDone();
+                  return setErr('모임은 열었지만 초대를 못 보냈어요: ' + errText(r.error));
+                }
+              }
+              setBusy(false);
               if (error) return setErr(errText(error));
               onDone();
               onClose();
@@ -460,6 +558,7 @@ function GroupForm({ place, onClose, onDone }: { place: Partial<Place>; onClose:
         <span>한마디 (선택)</span>
         <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="예: 정문에서 만나요" />
       </label>
+      <ScopeField scope={scope} setScope={setScope} invitees={invitees} setInvitees={setInvitees} />
     </Modal>
   );
 }
@@ -472,6 +571,7 @@ function VoteCard({
   onVote,
   onClose,
   onChanged,
+  onInvite,
 }: {
   g: Group;
   meId: string;
@@ -479,6 +579,7 @@ function VoteCard({
   onVote: (g: Group, c: Candidate) => void;
   onClose: (g: Group) => void;
   onChanged: () => void;
+  onInvite: () => void;
 }) {
   const { person } = useStore();
   const d = new Date(g.meet_at);
@@ -498,6 +599,14 @@ function VoteCard({
           </small>
         </span>
         <span className="tag vote">투표</span>
+      </div>
+      <div className="lunch-scope-row">
+        <ScopeTag g={g} />
+        {g.scope === 'invite' && g.created_by === meId && (
+          <button type="button" className="link small" onClick={onInvite}>
+            초대 추가
+          </button>
+        )}
       </div>
       {g.note && <p>{g.note}</p>}
       <ul className="vote-list">
@@ -557,6 +666,9 @@ function VoteCard({
 }
 
 function VoteForm({ cands, onRemove, onClose, onDone }: { cands: Place[]; onRemove: (p: Place) => void; onClose: () => void; onDone: () => void }) {
+  const { me } = useStore();
+  const [scope, setScope] = useState<LunchScope>(() => defaultScope(me.department));
+  const [invitees, setInvitees] = useState<string[]>([]);
   const [date, setDate] = useState(() => ymd(new Date()));
   const [time, setTime] = useState('12:00');
   const [note, setNote] = useState('');
@@ -579,6 +691,8 @@ function VoteForm({ cands, onRemove, onClose, onDone }: { cands: Place[]; onRemo
         place_url: p.place_url || null,
         category: lastCat(p),
       })),
+      p_scope: scope,
+      p_invitees: scope === 'invite' ? invitees : [],
     });
     setBusy(false);
     if (error) return setErr(errText(error));
@@ -595,7 +709,7 @@ function VoteForm({ cands, onRemove, onClose, onDone }: { cands: Place[]; onRemo
           <button type="button" className="ghost" onClick={onClose}>
             취소
           </button>
-          <button type="button" className="primary" disabled={busy || cands.length < 2} onClick={submit}>
+          <button type="button" className="primary" disabled={busy || cands.length < 2 || (scope === 'invite' && invitees.length === 0)} onClick={submit}>
             투표 시작
           </button>
         </>
@@ -643,7 +757,45 @@ function VoteForm({ cands, onRemove, onClose, onDone }: { cands: Place[]; onRemo
         <span>한마디 (선택)</span>
         <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="예: 12시 전까지 골라 주세요" />
       </label>
+      <ScopeField scope={scope} setScope={setScope} invitees={invitees} setInvitees={setInvitees} />
       <p className="muted small">투표한 사람은 모임에 함께하는 것으로 잡혀요. 모임을 연 사람이 마감하면 가장 많이 받은 곳으로 정해지고 알림이 가요.</p>
+    </Modal>
+  );
+}
+
+/** 초대 모임에 사람 더 부르기 (모임을 연 사람만) */
+function InviteForm({ g, onClose, onDone }: { g: Group; onClose: () => void; onDone: () => void }) {
+  const { me, people, toast } = useStore();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const already = [me.id, ...g.lunch_invites.map((i) => i.user_id)];
+  const others = people.filter((p) => p.status === 'approved');
+  const send = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc('invite_lunch', { p_group: g.id, p_users: picked });
+    setBusy(false);
+    if (error) return toast(errText(error));
+    toast(`${picked.length}명을 초대했어요.`);
+    onDone();
+    onClose();
+  };
+  return (
+    <Modal
+      title="점심에 초대하기"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="ghost" onClick={onClose}>
+            취소
+          </button>
+          <button type="button" className="primary" disabled={busy || picked.length === 0} onClick={send}>
+            {picked.length ? `${picked.length}명 초대` : '초대'}
+          </button>
+        </>
+      }
+    >
+      <p className="muted small">이미 초대한 사람은 목록에서 빠져 있어요. 초대받은 사람에게 알림이 가요.</p>
+      <PersonPicker people={others} selected={picked} onChange={setPicked} exclude={already} />
     </Modal>
   );
 }
