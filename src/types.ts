@@ -179,6 +179,10 @@ export interface EventRow {
   starts_at: string;
   ends_at: string | null;
   created_at: string;
+  scope: 'personal' | 'dept';
+  department: string | null;
+  source_message_id: string | null;
+  source_room_id: string | null;
 }
 
 export interface Rsvp {

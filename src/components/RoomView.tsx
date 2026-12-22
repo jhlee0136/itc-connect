@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase, errText } from '../supabase';
 import { useStore } from '../store';
 import { go } from '../router';
 import type { Message, Notice, Profile, Reaction } from '../types';
 import { Avatar, AwayTag, Body, Empty, Icon, MentionInput, Modal, Spinner, useMentionText } from '../ui';
-import { awayOf, clock, dayLabel, displayName, fileSize, isImage, isWorkHours, MENTION_RE, plainText, sameDay, seoulDate, shortTime } from '../util';
+import { awayOf, clock, dayLabel, displayName, fileSize, guessWhen, isImage, isWorkHours, MENTION_RE, plainText, sameDay, seoulDate, shortTime } from '../util';
 import { downloadFile, uploadToRoom, useFileUrl } from '../files';
 import { roomTitle } from '../pages/ChatPage';
+import { EventForm, type EventPrefill } from '../pages/CalendarPage';
 import { NoticesPanel, PollsPanel, MembersPanel } from './RoomPanels';
 
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
@@ -18,6 +20,20 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const tab: Tab = sub === 'notices' || sub === 'polls' || sub === 'members' ? sub : 'chat';
   const threadId = sub === 'thread' ? subId : undefined;
+  const focusId = sub === 'm' ? subId : undefined;
+
+  // 일정의 '원본 대화 보기': 답장이면 그 스레드로 연다
+  useEffect(() => {
+    if (!focusId) return;
+    supabase
+      .from('messages')
+      .select('parent_id')
+      .eq('id', focusId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.parent_id) go(`room/${roomId}/thread/${data.parent_id}`);
+      });
+  }, [focusId, roomId]);
 
   const loadMembers = useCallback(async () => {
     const { data } = await supabase.from('room_members').select('user_id').eq('room_id', roomId);
@@ -90,7 +106,7 @@ export default function RoomView({ roomId, sub, subId }: { roomId: string; sub?:
       <div className="room-body">
         {tab === 'chat' && (
           <div className={'chat-area' + (threadId ? ' with-thread' : '')}>
-            <Messages roomId={roomId} isGroup={room.kind === 'group'} members={members} />
+            <Messages roomId={roomId} isGroup={room.kind === 'group'} members={members} focusId={focusId} />
             {threadId && <Thread roomId={roomId} parentId={threadId} isGroup={room.kind === 'group'} members={members} />}
           </div>
         )}
@@ -178,7 +194,7 @@ function useReactions(roomId: string) {
 
 const PAGE = 60;
 
-function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boolean; members: Profile[] }) {
+function Messages({ roomId, isGroup, members, focusId }: { roomId: string; isGroup: boolean; members: Profile[]; focusId?: string }) {
   const { me, reloadRooms } = useStore();
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [more, setMore] = useState(false);
@@ -273,6 +289,26 @@ function Messages({ roomId, isGroup, members }: { roomId: string; isGroup: boole
     requestAnimationFrame(() => (el.scrollTop = el.scrollHeight - h));
   };
 
+  // 특정 메시지로 이동: 안 보이면 이전 메시지를 몇 번까지 더 불러온다
+  const tries = useRef(0);
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusId || !msgs || focused.current === focusId) return;
+    const el = document.getElementById('m-' + focusId);
+    if (el) {
+      focused.current = focusId;
+      stick.current = false;
+      requestAnimationFrame(() => {
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('flash');
+        window.setTimeout(() => el.classList.remove('flash'), 2400);
+      });
+    } else if (more && tries.current < 10) {
+      tries.current++;
+      loadOlder();
+    }
+  }, [focusId, msgs, more]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const appendMine = (m: Message) => {
     stick.current = true;
     setMsgs((old) => (old && !old.some((x) => x.id === m.id) ? [...old, m] : old));
@@ -356,11 +392,28 @@ function MessageItem({
   onThread?: () => void;
   inThread?: boolean;
 }) {
-  const { me, person, toast } = useStore();
+  const { me, person, rooms, toast } = useStore();
   const sender = person(m.sender_id);
   const mine = m.sender_id === me.id;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
+  const [toEvent, setToEvent] = useState<EventPrefill | null>(null);
+
+  const openEvent = () => {
+    setMenu(false);
+    setCtx(null);
+    const text = plainText(m.body).trim();
+    const first = (text.split('\n').find((l) => l.trim()) ?? '').trim();
+    const room = rooms.find((r) => r.id === m.room_id);
+    setToEvent({
+      title: (first || m.file_name || '대화에서 등록한 일정').slice(0, 100),
+      description: [text, `— ${displayName(sender)}, ${dayLabel(new Date(m.created_at))} ${clock(new Date(m.created_at))}`].filter(Boolean).join('\n\n').slice(0, 2000),
+      start: guessWhen(text),
+      messageId: m.id,
+      roomName: room ? roomTitle(room) : '대화방',
+    });
+  };
   const [editing, setEditing] = useState(false);
   const edit = useMentionText();
 
@@ -407,7 +460,19 @@ function MessageItem({
   }, [reactions, me.id, person]);
 
   return (
-    <div className={'msg' + (grouped ? ' grouped' : '') + (mine ? ' mine' : '')} id={'m-' + m.id}>
+    <div
+      className={'msg' + (grouped ? ' grouped' : '') + (mine ? ' mine' : '') + (ctx ? ' ctx-on' : '')}
+      id={'m-' + m.id}
+      onContextMenu={(e) => {
+        // 글자를 고르고 있거나 링크·이미지 위에서는 브라우저 기본 메뉴를 그대로 둔다
+        if (toEvent || !e.currentTarget.contains(e.target as Node)) return;
+        if (editing || window.getSelection()?.toString() || (e.target as HTMLElement).closest('a, img, input, textarea')) return;
+        e.preventDefault();
+        setMenu(false);
+        setPicking(false);
+        setCtx({ x: Math.min(e.clientX, window.innerWidth - 190), y: Math.min(e.clientY, window.innerHeight - 170) });
+      }}
+    >
       <div className="msg-avatar">{!grouped && <Avatar p={sender} size={36} />}</div>
       <div className="msg-main">
         {!grouped && (
@@ -482,6 +547,9 @@ function MessageItem({
           )}
           {menu && (
             <div className="pop menu-pop" onMouseLeave={() => setMenu(false)}>
+              <button type="button" onClick={openEvent}>
+                일정으로 등록
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -506,6 +574,40 @@ function MessageItem({
           )}
         </div>
       )}
+      {ctx &&
+        createPortal(
+        <>
+          <div className="ctx-veil" onClick={() => setCtx(null)} onContextMenu={(e) => (e.preventDefault(), setCtx(null))} />
+          <div className="pop ctx-menu" role="menu" style={{ left: ctx.x, top: ctx.y }} onKeyDown={(e) => e.key === 'Escape' && setCtx(null)}>
+            <button type="button" role="menuitem" className="ctx-main" onClick={openEvent} autoFocus>
+              <Icon name="calendar" size={16} /> 일정으로 등록
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                navigator.clipboard?.writeText(plainText(m.body));
+                setCtx(null);
+                toast('복사했어요.');
+              }}
+            >
+              <Icon name="file" size={16} /> 복사
+            </button>
+            {!inThread && (
+              <button type="button" role="menuitem" onClick={() => (setCtx(null), onThread?.())}>
+                <Icon name="reply" size={16} /> 답장
+              </button>
+            )}
+            {mine && m.body && (
+              <button type="button" role="menuitem" onClick={() => (setCtx(null), startEdit())}>
+                <Icon name="edit" size={16} /> 수정
+              </button>
+            )}
+          </div>
+        </>,
+          document.body,
+        )}
+      {toEvent && createPortal(<EventForm date={toEvent.start ?? new Date()} prefill={toEvent} onClose={() => setToEvent(null)} />, document.body)}
     </div>
   );
 }

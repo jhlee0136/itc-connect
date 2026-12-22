@@ -8,6 +8,16 @@ import { clock, dateTime, dayLabel, displayName, fromLocalInput, sameDay, toLoca
 
 type Ev = EventRow & { event_rsvps: Rsvp[] };
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+type View = 'all' | 'dept' | 'personal';
+const VIEWS: [View, string, 'calendar' | 'people' | 'user'][] = [
+  ['all', '전체', 'calendar'],
+  ['dept', '부서 일정', 'people'],
+  ['personal', '개인 일정', 'user'],
+];
+/** 부서 일정 = 부서 공유 + 예전 방 공유 일정, 개인 일정 = 나만 보는 일정 */
+const isShared = (e: EventRow) => e.scope === 'dept' || !!e.room_id;
+const evLabel = (e: EventRow, roomName?: string) =>
+  e.scope === 'dept' ? '부서 · ' + (e.department ?? '') : e.room_id ? roomName ?? '방 일정' : '개인';
 
 export default function CalendarPage({ openId }: { openId?: string }) {
   const { me, rooms } = useStore();
@@ -19,6 +29,11 @@ export default function CalendarPage({ openId }: { openId?: string }) {
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [dues, setDues] = useState<Task[]>([]);
   const [creating, setCreating] = useState(false);
+  const [view, setViewRaw] = useState<View>(() => (localStorage.getItem('cal.view') as View) || 'all');
+  const setView = (v: View) => {
+    setViewRaw(v);
+    localStorage.setItem('cal.view', v);
+  };
   const [editing, setEditing] = useState<Ev | null>(null);
   const { toast } = useStore();
   // 더블클릭: 내가 등록한 일정은 수정 창, 아니면 안내
@@ -68,8 +83,11 @@ export default function CalendarPage({ openId }: { openId?: string }) {
     d.setDate(start.getDate() + i);
     return d;
   });
-  const onDay = (d: Date) => (events ?? []).filter((e) => sameDay(new Date(e.starts_at), d));
-  const dueOn = (d: Date) => dues.filter((t) => t.due_at && sameDay(new Date(t.due_at), d));
+  const shown = (events ?? []).filter((e) => view === 'all' || (view === 'dept') === isShared(e));
+  const onDay = (d: Date) => shown.filter((e) => sameDay(new Date(e.starts_at), d));
+  // 내 업무 마감은 개인 일정 쪽에 함께 보인다
+  const dueOn = (d: Date) => (view === 'dept' ? [] : dues.filter((t) => t.due_at && sameDay(new Date(t.due_at), d)));
+  const countOf = (v: View) => (events ?? []).filter((e) => v === 'all' || (v === 'dept') === isShared(e)).length;
   const selected = onDay(picked);
   const selectedDue = dueOn(picked);
   const today = new Date();
@@ -83,6 +101,13 @@ export default function CalendarPage({ openId }: { openId?: string }) {
           <Icon name="plus" size={18} /> 일정 추가
         </button>
       </header>
+      <div className="seg cal-view" role="tablist" aria-label="일정 구분">
+        {VIEWS.map(([v, label, icon]) => (
+          <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+            <Icon name={icon} size={15} /> {label} <small className="muted">{events ? countOf(v) : ''}</small>
+          </button>
+        ))}
+      </div>
       <div className="cal-wrap">
         <section className="cal">
           <div className="cal-nav">
@@ -138,7 +163,7 @@ export default function CalendarPage({ openId }: { openId?: string }) {
                     {evs.slice(0, 2).map((e) => (
                       <span
                         key={e.id}
-                        className={'cal-chip' + (e.room_id ? '' : ' personal')}
+                        className={'cal-chip' + (isShared(e) ? ' dept' : ' personal')}
                         title={e.created_by === me.id ? `${e.title} · 더블클릭해서 고치기` : e.title}
                         onDoubleClick={(ev) => {
                           ev.stopPropagation();
@@ -160,7 +185,9 @@ export default function CalendarPage({ openId }: { openId?: string }) {
         <section className="cal-side">
           <h3>{dayLabel(picked)}</h3>
           {!events && <Spinner />}
-          {events && selected.length === 0 && selectedDue.length === 0 && <p className="muted">일정이 없어요.</p>}
+          {events && selected.length === 0 && selectedDue.length === 0 && (
+            <p className="muted">{view === 'dept' ? '부서 일정이 없어요.' : view === 'personal' ? '개인 일정이 없어요.' : '일정이 없어요.'}</p>
+          )}
           <ul className="card-list">
             {selectedDue.map((t) => (
               <li key={t.id}>
@@ -181,6 +208,7 @@ export default function CalendarPage({ openId }: { openId?: string }) {
       {creating && (
         <EventForm
           date={picked}
+          defaultScope={view === 'dept' ? 'dept' : 'personal'}
           onClose={() => setCreating(false)}
           onDone={(d) => {
             setPicked(d);
@@ -228,7 +256,7 @@ function EventLoader({ id }: { id: string }) {
 }
 
 function EventCard({ e, roomName, onChanged, onEdit }: { e: Ev; roomName?: string; onChanged: () => void; onEdit?: () => void }) {
-  const { me, person, toast } = useStore();
+  const { me, person, rooms, toast } = useStore();
   const mine = e.event_rsvps.find((r) => r.user_id === me.id)?.status;
   const yes = e.event_rsvps.filter((r) => r.status === 'yes');
   const rsvp = async (status: Rsvp['status']) => {
@@ -259,10 +287,10 @@ function EventCard({ e, roomName, onChanged, onEdit }: { e: Ev; roomName?: strin
             {e.location && ` · ${e.location}`}
           </small>
         </span>
-        <span className="tag">{roomName ?? '개인'}</span>
+        <span className={'tag ev-tag' + (isShared(e) ? ' dept' : ' personal')}>{evLabel(e, roomName)}</span>
       </div>
       {e.description && <p className="pre">{e.description}</p>}
-      {e.room_id && (
+      {isShared(e) && (
         <>
           <div className="row wrap">
             {(
@@ -286,8 +314,14 @@ function EventCard({ e, roomName, onChanged, onEdit }: { e: Ev; roomName?: strin
           )}
         </>
       )}
+      {e.source_room_id && rooms.some((r) => r.id === e.source_room_id) && (
+        <button type="button" className="link small src-link" onClick={() => go('room/' + e.source_room_id + (e.source_message_id ? '/m/' + e.source_message_id : ''))}>
+          <Icon name="chat" size={13} /> 원본 대화 보기
+        </button>
+      )}
       <small className="muted">
-        {displayName(person(e.created_by))}님이 등록 · 참석·미정으로 표시하면 1시간 전에 알려 줘요
+        {displayName(person(e.created_by))}님이 등록
+        {isShared(e) ? ' · 참석·미정으로 표시하면 1시간 전에 알려 줘요' : ' · 시작 1시간 전에 알려 줘요'}
       </small>
       {e.created_by === me.id && (
         <div className="row end">
@@ -314,36 +348,69 @@ function EventCard({ e, roomName, onChanged, onEdit }: { e: Ev; roomName?: strin
   );
 }
 
-function EventForm({ date, edit, onClose, onDone }: { date: Date; edit?: Ev; onClose: () => void; onDone: (d: Date) => void }) {
+export interface EventPrefill {
+  title: string;
+  description: string;
+  start: Date | null;
+  messageId: string;
+  roomName: string;
+}
+
+export function EventForm({
+  date,
+  edit,
+  prefill,
+  defaultScope = 'personal',
+  onClose,
+  onDone,
+}: {
+  date: Date;
+  edit?: Ev;
+  prefill?: EventPrefill;
+  defaultScope?: 'personal' | 'dept';
+  onClose: () => void;
+  onDone?: (d: Date) => void;
+}) {
   const { me, rooms, toast } = useStore();
-  const base = new Date(date);
-  base.setHours(10, 0, 0, 0);
-  const [title, setTitle] = useState(edit?.title ?? '');
-  const [room, setRoom] = useState(edit?.room_id ?? '');
+  const base = new Date(prefill?.start ?? date);
+  if (!prefill?.start) base.setHours(10, 0, 0, 0);
+  const myDept = me.department?.trim() || '';
+  const [title, setTitle] = useState(edit?.title ?? prefill?.title ?? '');
+  const [scope, setScope] = useState<'personal' | 'dept'>(edit?.scope ?? (defaultScope === 'dept' && myDept ? 'dept' : 'personal'));
+  const room = edit?.room_id ?? '';
   const [startsAt, setStartsAt] = useState(toLocalInput(edit?.starts_at ?? base.toISOString()));
   const [endsAt, setEndsAt] = useState(toLocalInput(edit?.ends_at ?? null));
   const [location, setLocation] = useState(edit?.location ?? '');
-  const [desc, setDesc] = useState(edit?.description ?? '');
+  const [desc, setDesc] = useState(edit?.description ?? prefill?.description ?? '');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const s = fromLocalInput(startsAt)!;
     const e = fromLocalInput(endsAt);
     if (e && new Date(e) < new Date(s)) return setErr('끝나는 시각이 시작보다 빨라요.');
-    const row = { title: title.trim(), room_id: room || null, starts_at: s, ends_at: e, location: location.trim() || null, description: desc.trim() };
+    const row = {
+      title: title.trim(),
+      room_id: room || null,
+      scope: room ? 'personal' : scope,
+      starts_at: s,
+      ends_at: e,
+      location: location.trim() || null,
+      description: desc.trim(),
+    };
     setBusy(true);
     const { error } = edit
       ? await supabase.from('events').update(row).eq('id', edit.id)
-      : await supabase.from('events').insert({ ...row, created_by: me.id });
+      : await supabase.from('events').insert({ ...row, created_by: me.id, source_message_id: prefill?.messageId ?? null });
     setBusy(false);
     if (error) return setErr(errText(error));
     if (edit) toast('일정을 고쳤어요.');
-    onDone(new Date(s));
+    else if (prefill) toast(scope === 'dept' ? '부서 일정에 등록했어요.' : '개인 일정에 등록했어요.');
+    onDone?.(new Date(s));
     onClose();
   };
   return (
     <Modal
-      title={edit ? '일정 수정' : '일정 추가'}
+      title={edit ? '일정 수정' : prefill ? '일정으로 등록' : '일정 추가'}
       onClose={onClose}
       footer={
         <>
@@ -357,7 +424,7 @@ function EventForm({ date, edit, onClose, onDone }: { date: Date; edit?: Ev; onC
             disabled={busy || !title.trim() || !startsAt}
             onClick={save}
           >
-            {edit ? '저장' : '추가'}
+            {edit ? '저장' : '등록'}
           </button>
         </>
       }
@@ -366,19 +433,37 @@ function EventForm({ date, edit, onClose, onDone }: { date: Date; edit?: Ev; onC
         <span>제목</span>
         <input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} autoFocus />
       </label>
-      <label className="field">
-        <span>공유할 방</span>
-        <select value={room} onChange={(e) => setRoom(e.target.value)}>
-          <option value="">개인 일정 (나만 봄)</option>
-          {rooms
-            .filter((r) => r.kind === 'group')
-            .map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-        </select>
-      </label>
+      {prefill && (
+        <p className="hint src-hint">
+          <Icon name="chat" size={14} /> ‘{prefill.roomName}’ 대화에서 가져왔어요. 원본 대화로 돌아갈 수 있게 연결해 둬요.
+        </p>
+      )}
+      {room ? (
+        <p className="hint">예전에 ‘{rooms.find((r) => r.id === room)?.name ?? '대화방'}’에 공유한 일정이에요.</p>
+      ) : (
+        <div className="field">
+          <span>어디에 등록할까요?</span>
+          <div className="scope-pick" role="radiogroup" aria-label="일정 구분">
+            <button type="button" role="radio" aria-checked={scope === 'personal'} className={scope === 'personal' ? 'on' : ''} onClick={() => setScope('personal')}>
+              <Icon name="user" size={18} />
+              <strong>개인 일정</strong>
+              <small>나만 봐요</small>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={scope === 'dept'}
+              className={scope === 'dept' ? 'on' : ''}
+              disabled={!myDept}
+              onClick={() => setScope('dept')}
+            >
+              <Icon name="people" size={18} />
+              <strong>부서 일정</strong>
+              <small>{myDept ? myDept + ' 모두' : '내 정보에 부서가 없어요'}</small>
+            </button>
+          </div>
+        </div>
+      )}
       <div className="grid2">
         <label className="field">
           <span>시작</span>
@@ -397,7 +482,7 @@ function EventForm({ date, edit, onClose, onDone }: { date: Date; edit?: Ev; onC
         <span>메모 (선택)</span>
         <textarea rows={3} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} />
       </label>
-      {room && !edit && <p className="hint">방 멤버 모두에게 알림이 가요.</p>}
+      {scope === 'dept' && !room && !edit && <p className="hint">{myDept} 사람 모두에게 알림이 가요.</p>}
       {edit && <p className="hint">시작 시각을 바꾸면 참석·미정인 사람에게 바뀐 시각 1시간 전에 다시 알려 줘요.</p>}
     </Modal>
   );

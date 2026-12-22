@@ -188,3 +188,50 @@ export function awayUpcoming(p: Partial<Pick<Profile, 'away_kind' | 'away_from' 
   if (!p?.away_kind || !p.away_from) return null;
   return p.away_from > seoulDate() ? `${AWAY_LABEL[p.away_kind]} 예정 · ${awayPeriod(p.away_from, p.away_until)}` : null;
 }
+
+/** 대화 글에서 날짜·시각을 짐작한다 ("내일 오후 3시", "12/24 14:00", "12월 24일", "다음주 화요일"). 못 찾으면 null */
+export function guessWhen(text: string, now = new Date()): Date | null {
+  const t = text.replace(/\s+/g, ' ');
+  let d: Date | null = null;
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const add = (n: number) => {
+    const x = new Date(base);
+    x.setDate(x.getDate() + n);
+    return x;
+  };
+  let m: RegExpMatchArray | null;
+  if (/오늘/.test(t)) d = add(0);
+  else if (/내일/.test(t)) d = add(1);
+  else if (/모레/.test(t)) d = add(2);
+  if ((m = t.match(/(?<![\d.])(?:(\d{4})[.\-/년]\s*)?(\d{1,2})\s*(?:월|[./\-])\s*(\d{1,2})(?![\d%.억만천원명개])\s*일?/))) {
+    const mo = +m[2], da = +m[3];
+    if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+      const y = m[1] ? +m[1] : now.getFullYear();
+      d = new Date(y, mo - 1, da);
+      if (!m[1] && d < base && base.getTime() - d.getTime() > 60 * 86400000) d.setFullYear(y + 1);
+    }
+  } else if ((m = t.match(/(이번\s*주|다음\s*주|담주)?\s*([월화수목금토일])요일/))) {
+    const want = '일월화수목금토'.indexOf(m[2]);
+    const next = !!m[1] && !/이번/.test(m[1]);
+    if (next) {
+      const monday = add(((1 - base.getDay() + 7) % 7) || 7);
+      d = new Date(monday);
+      d.setDate(monday.getDate() + ((want + 6) % 7));
+    } else d = add((want - base.getDay() + 7) % 7);
+  }
+  let h: number | null = null;
+  let mi = 0;
+  if ((m = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|(반))?/))) {
+    h = +m[2];
+    mi = m[3] ? +m[3] : m[4] ? 30 : 0;
+    if (m[1] && /오후|저녁|밤/.test(m[1]) && h < 12) h += 12;
+    else if (!m[1] && h >= 1 && h <= 6) h += 12; // 업무 시간: "3시" → 15시
+  } else if ((m = t.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/))) {
+    h = +m[1];
+    mi = +m[2];
+  }
+  if (!d && h === null) return null;
+  const r = d ?? add(0);
+  r.setHours(h ?? 10, h === null ? 0 : mi, 0, 0);
+  return r;
+}
