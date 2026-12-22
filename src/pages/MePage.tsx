@@ -6,21 +6,19 @@ import type { Profile } from '../types';
 import { Avatar, Icon } from '../ui';
 import PushSetting from '../components/PushSetting';
 import InstallHint from '../components/InstallHint';
-import { useDepartments } from '../components/TaskWatchers';
 import AwaySetting from '../components/AwaySetting';
 import DisplaySetting from '../components/DisplaySetting';
 import { isLeadTitle } from '../util';
 
 export default function MePage() {
   const { me, setMe, toast } = useStore();
-  const depts = useDepartments();
-  const [f, setF] = useState({ name: me.name, department: me.department ?? '', phone_ext: me.phone_ext ?? '' });
+  const [f, setF] = useState({ name: me.name, phone_ext: me.phone_ext ?? '' });
   const [busy, setBusy] = useState(false);
-  const changed = f.name !== me.name || f.department !== (me.department ?? '') || f.phone_ext !== (me.phone_ext ?? '');
+  const changed = f.name !== me.name || f.phone_ext !== (me.phone_ext ?? '');
 
   const save = async () => {
     setBusy(true);
-    const patch = { name: f.name.trim(), department: f.department.trim() || null, phone_ext: f.phone_ext.trim() || null };
+    const patch = { name: f.name.trim(), phone_ext: f.phone_ext.trim() || null };
     const { data, error } = await supabase.from('profiles').update(patch).eq('id', me.id).select().single();
     setBusy(false);
     if (error) return toast(errText(error));
@@ -53,15 +51,13 @@ export default function MePage() {
           <input value={f.name} maxLength={40} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </label>
         <div className="grid2">
-          <label className="field">
+          <div className="field">
             <span>부서</span>
-            <input list="my-dept-options" value={f.department} maxLength={40} onChange={(e) => setF({ ...f, department: e.target.value })} placeholder="예: 교무처" />
-            <datalist id="my-dept-options">
-              {depts.map((d) => (
-                <option key={d.name} value={d.name} />
-              ))}
-            </datalist>
-          </label>
+            <input value={me.department ?? '정해지지 않음'} readOnly disabled aria-describedby="dept-note" />
+            <small className="muted" id="dept-note">
+              부서는 관리자가 정해요.
+            </small>
+          </div>
           <div className="field">
             <span>직책</span>
             <input value={me.title ?? '정해지지 않음'} readOnly disabled aria-describedby="title-note" />
@@ -70,7 +66,7 @@ export default function MePage() {
             </small>
           </div>
         </div>
-        <small className="muted field-note">부서명이 같은 사람끼리 업무 '부서 참조'로 묶여요. 목록에서 고르면 정확해요.</small>
+        <small className="muted field-note">같은 부서끼리 부서 일정·업무 '부서 참조'로 묶여요. 부서나 직책이 틀렸으면 관리자에게 알려 주세요.</small>
         <label className="field">
           <span>내선번호</span>
           <input value={f.phone_ext} maxLength={20} onChange={(e) => setF({ ...f, phone_ext: e.target.value })} inputMode="tel" />
