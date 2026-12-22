@@ -108,8 +108,13 @@ export function TaskCard({ t, onOpen }: { t: Task; onOpen: () => void }) {
   const project = projectOf(projects, t.project_id);
   return (
     <button type="button" className={'task-card p-' + t.priority} onClick={onOpen}>
-      <span className="task-title">{t.title}</span>
-      {((t.priority === 'high' || t.priority === 'urgent') || due || !!t.task_checklist?.length) && (
+      {/* 윗줄: 분류 태그 + 업무명 */}
+      <span className="task-title">
+        {project && <ProjectTag p={project} small />}
+        {t.title}
+      </span>
+      {/* 아랫줄: 중요도·마감·세부 할 일(왼쪽) · 담당자(오른쪽) */}
+      <span className="task-foot">
         <span className="task-meta">
           {(t.priority === 'high' || t.priority === 'urgent') && <span className={'tag p-' + t.priority}>{PRIORITY_LABEL[t.priority]}</span>}
           {due && <span className={'due ' + due.tone}>{due.text}</span>}
@@ -119,11 +124,7 @@ export function TaskCard({ t, onOpen }: { t: Task; onOpen: () => void }) {
             </span>
           )}
         </span>
-      )}
-      {/* 아래 줄: 분류(왼쪽) · 담당자(오른쪽) — 카드마다 같은 자리 */}
-      <span className="task-foot">
-        {project ? <ProjectTag p={project} small /> : <span />}
-        <span className="assignee">
+        <span className="assignee" title={assignee ? displayName(assignee) : '담당자 없음'}>
           {assignee ? (
             <>
               <Avatar p={assignee} size={22} />

@@ -2859,8 +2859,6 @@ button.stat:hover { border-color: var(--brand); }
 .seg.chat-kind .count { margin-left: 2px; }
 .row.center { justify-content: center; }
 
-.filter-toggle { display: none; }
-.filter-bar .ghost.filter-toggle.set { border-color: var(--brand); color: var(--brand-strong); background: var(--brand-soft); }
 .title-pick {
   height: 24px;
   padding: 0 4px;
@@ -2996,37 +2994,18 @@ a.late-row:hover { background: var(--bg-2); }
   .head-actions .ghost span { display: none; }
   .page-head h1 { font-size: 20px; }
 
-  /* 요약 숫자: 2×2, 낮게 */
-  .stats { gap: 8px; margin-bottom: 12px; }
-  .stat { padding: 8px 12px; flex-direction: row; align-items: baseline; gap: 8px; }
-  .stat b { font-size: 19px; }
-
-  /* 범위·보기: 범위는 한 줄 가득, 보기 전환은 오른쪽 작은 버튼 */
-  .task-bar { flex-wrap: nowrap; }
-  .task-bar .seg:first-child { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .task-bar .seg:first-child button { justify-content: center; padding: 0 4px; font-size: 13px; }
-  .task-bar .seg:last-child button { padding: 0 9px; font-size: 0; gap: 0; }
-
-  /* 필터: 검색칸 + '필터' 버튼, 누르면 나머지가 펼쳐진다 */
-  .filter-bar .search-box { flex: 1 1 0; min-width: 0; }
-  .filter-toggle { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 12px; flex: none; }
-  .filter-bar select { display: none; flex: 1 1 calc(50% - 4px); max-width: none; height: 40px; }
-  .filter-bar.open select { display: block; }
-  .period-bar { gap: 6px 10px; }
-  .period-note { display: none; }
-
-  /* 보드: 단계 칸을 옆으로 넘겨 본다 (손가락으로 밀기) */
+  /* 보드: 할 일 → 진행 중 → 검토 요청 → 완료 를 위에서 아래로 쌓는다 */
   .kanban {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr;
     gap: 10px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: 0 -16px;
-    padding: 0 16px 8px;
-    scroll-padding: 0 16px;
-    overscroll-behavior-x: contain;
+    overflow-x: visible;
+    margin: 0;
+    padding: 0;
   }
-  .kanban-col { flex: 0 0 84%; scroll-snap-align: start; min-height: 120px; }
+  .kanban-col { min-height: 0; }
+  .kanban-col ul:empty { display: none; }
+  .kanban-col h3 { margin-bottom: 6px; }
   .task-card { padding: 11px 12px; }
 
   /* 목록: 한 업무를 두 줄 카드로 */
@@ -3048,8 +3027,6 @@ a.late-row:hover { background: var(--bg-2); }
   .task-main .row.wrap.gap > button { flex: 1 1 auto; min-height: 42px; }
   .comment-box { position: sticky; bottom: 0; background: var(--bg); padding-top: 8px; }
 
-  /* 분류 막대: 손가락으로 옆으로 */
-  .proj-bar { margin: 0 -16px 12px; padding: 0 16px 2px; }
 
   /* 대시보드 */
   .dash-filters .seg { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -3076,4 +3053,129 @@ a.late-row:hover { background: var(--bg-2); }
   .late-row .late-title { flex-basis: calc(100% - 90px); }
   .late-meta { width: 100%; justify-content: flex-end; }
   .week-bars { height: 130px; gap: 3px; }
+}
+
+/* ── 업무 화면 배치 (머리 · 분류 · 도구 줄 · 필터 패널 · 결과 줄) ── */
+.tasks-page .page-head { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 12px; }
+.tasks-page .page-head h1 { margin-right: 4px; }
+.tasks-page .head-actions { margin-left: auto; }
+.sum-pills { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.sum-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sum-pill b { color: var(--text); font-size: 14px; }
+.sum-pill:hover { border-color: var(--brand); }
+.sum-pill.late b { color: var(--danger); }
+.sum-pill.soon b { color: var(--warn); }
+.sum-pill.review b { color: var(--violet); }
+.sum-pill.on { border-color: var(--brand); background: var(--brand-soft); }
+
+.task-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.task-tools .seg { margin-bottom: 0; flex: none; }
+.task-tools .search-box { flex: 1 1 200px; min-width: 0; height: 38px; }
+.task-tools .filter-toggle { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; }
+.task-tools .filter-toggle .count { margin-left: 2px; background: var(--brand); color: #fff; }
+.task-tools .filter-toggle.set,
+.task-tools .filter-toggle.open { border-color: var(--brand); color: var(--brand-strong); background: var(--brand-soft); }
+
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  align-items: end;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+.filter-panel .field { margin: 0; }
+.filter-panel select { height: 36px; }
+.filter-panel .check-line { height: 36px; }
+
+.result-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 28px; margin-bottom: 10px; }
+.result-bar .res-n { color: var(--text); }
+.active-chip { height: 26px; padding: 0 8px 0 10px; font-size: 12.5px; border-color: var(--brand); background: var(--brand-soft); color: var(--brand-strong); cursor: pointer; }
+
+/* 보드 카드: 태그는 업무명 앞에, 아랫줄 하나로 */
+.task-card { gap: 8px; }
+.task-card .task-title { line-height: 1.45; }
+.task-card .task-title .proj-tag { display: inline-flex; vertical-align: 1px; max-width: 70%; margin-right: 6px; }
+.task-card .task-foot .task-meta { gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.task-card .task-foot .assignee { max-width: 45%; }
+
+@media (max-width: 1100px) {
+  .tasks-page .sum-pills { order: 3; width: 100%; }
+}
+@media (max-width: 760px) {
+  .tasks-page .page-head { gap: 8px; }
+  .task-tools { flex-wrap: wrap; }
+  .task-tools .scope-seg { order: 0; flex: 1 1 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .task-tools .scope-seg button { justify-content: center; padding: 0 4px; font-size: 13px; }
+  .task-tools .search-box { order: 1; flex: 1 1 0; }
+  .task-tools .filter-toggle { order: 2; }
+  .task-tools .filter-toggle span { display: none; }
+  .task-tools .view-seg { order: 3; }
+  .task-tools .view-seg button span { display: none; }
+  .filter-panel { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .filter-panel select { height: 42px; }
+  .task-card .task-foot .task-meta { flex-wrap: wrap; }
+}
+
+/* ── 휴대폰: 좌우로 밀어서 보는 구성 없애기 (모두 줄바꿈·세로 배치) ── */
+@media (max-width: 760px) {
+  /* 버튼 묶음: 한 줄에 같은 너비로 나눈다 (줄바꿈으로 들쭉날쭉해지지 않게) */
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow-x: visible; max-width: 100%; width: 100%; }
+  .seg button { justify-content: center; min-width: 0; padding: 0 4px; font-size: 13px; }
+  .seg.search-tabs,
+  .seg.chat-kind,
+  .task-tools .scope-seg,
+  .dash-filters .seg { grid-auto-flow: row; }
+  .modal .seg { width: 100%; }
+  .tl-head .seg { width: auto; }
+
+  /* 업무 요약: 4칸 한 줄 */
+  .tasks-page .sum-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; overflow: visible; margin: 0; padding: 0; }
+  .sum-pill { flex-direction: column-reverse; justify-content: center; gap: 0; height: 48px; padding: 0 2px; border-radius: 10px; font-size: 11.5px; line-height: 1.25; min-width: 0; }
+  .sum-pill b { font-size: 16px; }
+
+  /* 분류: 3칸 격자, '+ 분류'는 머리의 분류 관리 버튼으로 */
+  .proj-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; overflow: visible; margin: 0 0 12px; padding: 0; }
+  .proj-bar .chip { justify-content: center; min-width: 0; height: 32px; padding: 0 6px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .proj-bar .chip.dashed { display: none; }
+
+  /* 검색 줄: 높이 40px로 맞춤 */
+  .task-tools .search-box,
+  .task-tools .filter-toggle { height: 40px; }
+  .task-tools .filter-toggle { width: 44px; justify-content: center; padding: 0; position: relative; }
+  .task-tools .filter-toggle .count { position: absolute; top: -6px; right: -6px; margin: 0; }
+  .task-tools .view-seg { width: auto; height: 40px; padding: 3px; align-content: stretch; }
+  .task-tools .view-seg button { width: 38px; height: 34px; padding: 0; }
+
+  /* 대화방 위 탭: 한 줄에 고르게, 넘치면 줄바꿈 */
+  .room-tabs { flex-wrap: wrap; overflow-x: visible; padding: 0 8px; }
+  .room-tabs button { flex: 1 1 auto; justify-content: center; padding: 10px 6px 9px; }
+
+  /* 점심: 날짜 7칸은 폭에 맞춰 줄이고, 칩 묶음은 줄바꿈 */
+  .quick-days { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow-x: visible; }
+  .quick-days .chip { min-width: 0; height: 32px; }
+  .food-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow-x: visible; }
+  .food-kinds .chip { justify-content: center; min-width: 0; padding: 0 4px; white-space: nowrap; }
+  .cand-chips { flex-wrap: wrap; overflow-x: visible; }
+
+  /* 달력: 7칸이 화면 폭을 넘지 않게 */
+  .cal-grid,
+  .cal-head { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }

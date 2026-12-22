@@ -161,17 +161,43 @@ export default function TasksPage({ openId }: { openId?: string }) {
   const listRows = hideDone === '1' ? shown.filter((t) => t.status !== 'done') : shown;
   const emptyText = filtered || scope !== 'all' || proj ? '조건에 맞는 업무가 없어요. 필터를 바꿔 보세요.' : undefined;
 
+  const PERIOD_LABEL: Record<string, string> = { '30': '최근 30일', '90': '최근 3개월', '180': '최근 6개월', '365': '최근 1년', all: '전체 기간', custom: '직접 지정' };
+  const DUE_LABEL: Record<DueF, string> = { '': '', late: '마감 지남', today: '오늘 마감', week: '이번 주 마감', none: '마감 없음' };
+  const SORT_LABEL: Record<Sort, string> = { due: '마감 빠른 순', priority: '중요도 순', updated: '최근 바뀐 순', created: '최근 만든 순' };
+  // 지금 걸린 조건 (지우기 칩으로 보여 준다)
+  const active: { key: string; label: string; clear: () => void }[] = [];
+  if (assignee) active.push({ key: 'a', label: '담당 ' + (assignee === me.id ? '나' : assignee === 'none' ? '없음' : displayName(people.find((p) => p.id === assignee))), clear: () => setAssignee('') });
+  if (prio) active.push({ key: 'p', label: '중요도 ' + PRIORITY_LABEL[prio], clear: () => setPrio('') });
+  if (dueF) active.push({ key: 'd', label: DUE_LABEL[dueF], clear: () => setDueF('') });
+  if (period !== '30') active.push({ key: 't', label: period === 'custom' ? `${range.from} ~ ${range.to}` : PERIOD_LABEL[period], clear: () => setPeriod('30') });
+  if (view === 'list' && hideDone === '1') active.push({ key: 'h', label: '완료 숨김', clear: () => setHideDone('0') });
+
   return (
-    <div className="page">
+    <div className="page tasks-page">
       <header className="page-head">
         <h1>업무</h1>
+        {/* 요약: 누르면 그 조건으로 거른다 */}
+        <div className="sum-pills" aria-label="요약">
+          <button type="button" className="sum-pill" onClick={() => quick('open')}>
+            진행 <b>{sum.open}</b>
+          </button>
+          <button type="button" className={'sum-pill' + (sum.late ? ' late' : '') + (dueF === 'late' ? ' on' : '')} onClick={() => quick('late')}>
+            마감 지남 <b>{sum.late}</b>
+          </button>
+          <button type="button" className={'sum-pill' + (sum.today ? ' soon' : '') + (dueF === 'today' ? ' on' : '')} onClick={() => quick('today')}>
+            오늘 마감 <b>{sum.today}</b>
+          </button>
+          <button type="button" className={'sum-pill' + (sum.review ? ' review' : '')} onClick={() => quick('review')}>
+            검토 대기 <b>{sum.review}</b>
+          </button>
+        </div>
         <div className="row head-actions">
           {canSeeDashboard(me) && (
             <button type="button" className="ghost" onClick={() => go('dashboard')} title="담당자별 업무량·지연 업무">
               <Icon name="poll" size={18} /> <span>현황</span>
             </button>
           )}
-          <button type="button" className="ghost" onClick={() => setManaging(true)}>
+          <button type="button" className="ghost" onClick={() => setManaging(true)} title="분류 관리">
             <Icon name="flag" size={18} /> <span>분류 관리</span>
           </button>
           <button type="button" className="primary" onClick={() => setCreating(true)}>
@@ -199,127 +225,140 @@ export default function TasksPage({ openId }: { openId?: string }) {
         </button>
       </nav>
 
-      <div className="stats">
-        <button type="button" className="stat" onClick={() => quick('open')}>
-          <b>{sum.open}</b>
-          <span>진행할 업무</span>
-        </button>
-        <button type="button" className={'stat' + (sum.late ? ' late' : '') + (dueF === 'late' ? ' on' : '')} onClick={() => quick('late')}>
-          <b>{sum.late}</b>
-          <span>마감 지남</span>
-        </button>
-        <button type="button" className={'stat' + (sum.today ? ' soon' : '') + (dueF === 'today' ? ' on' : '')} onClick={() => quick('today')}>
-          <b>{sum.today}</b>
-          <span>오늘 마감</span>
-        </button>
-        <button type="button" className={'stat' + (sum.review ? ' review' : '')} onClick={() => quick('review')}>
-          <b>{sum.review}</b>
-          <span>내 검토 대기</span>
-        </button>
-      </div>
-
-      {/* 범위 · 보기 전환 */}
-      <div className="task-bar">
-        <div className="seg" role="radiogroup" aria-label="범위">
+      {/* 도구 줄: 범위 · 검색 · 필터 · 보기 */}
+      <div className="task-tools">
+        <div className="seg scope-seg" role="radiogroup" aria-label="범위">
           {SCOPES.map(([s, label]) => (
             <button key={s} type="button" role="radio" aria-checked={scope === s} className={scope === s ? 'on' : ''} onClick={() => setScope(s)}>
               {label}
             </button>
           ))}
         </div>
-        <div className="seg" role="radiogroup" aria-label="보기">
-          <button type="button" role="radio" aria-checked={view === 'board'} className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
-            <Icon name="board" size={16} /> 보드
-          </button>
-          <button type="button" role="radio" aria-checked={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
-            <Icon name="list" size={16} /> 목록
-          </button>
-        </div>
-      </div>
-
-      {/* 필터 */}
-      <div className={'filter-bar' + (moreFilters ? ' open' : '')}>
         <label className="search-box">
           <Icon name="search" size={16} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="업무 제목·내용 찾기" aria-label="업무 찾기" />
         </label>
         <button
           type="button"
-          className={'ghost filter-toggle' + (assignee || prio || dueF ? ' set' : '')}
+          className={'ghost filter-toggle' + (active.length ? ' set' : '') + (moreFilters ? ' open' : '')}
           aria-expanded={moreFilters}
+          aria-controls="task-filters"
           onClick={() => setMoreFilters(!moreFilters)}
         >
-          <Icon name="flag" size={16} /> 필터{[assignee, prio, dueF].filter(Boolean).length ? ` ${[assignee, prio, dueF].filter(Boolean).length}` : ''}
+          <Icon name="flag" size={16} /> <span>필터·정렬</span>
+          {active.length > 0 && <b className="count">{active.length}</b>}
         </button>
-        <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="담당자" className={assignee ? 'set' : ''}>
-          <option value="">담당자 전체</option>
-          <option value={me.id}>나</option>
-          <option value="none">담당자 없음</option>
-          {people
-            .filter((p) => p.id !== me.id)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {displayName(p)}
-                {p.department ? ` (${p.department})` : ''}
-              </option>
-            ))}
-        </select>
-        <select value={prio} onChange={(e) => setPrio(e.target.value as '' | Priority)} aria-label="중요도" className={prio ? 'set' : ''}>
-          <option value="">중요도 전체</option>
-          {(Object.keys(PRIORITY_LABEL) as Priority[]).map((p) => (
-            <option key={p} value={p}>
-              {PRIORITY_LABEL[p]}
-            </option>
-          ))}
-        </select>
-        <select value={dueF} onChange={(e) => setDueF(e.target.value as DueF)} aria-label="마감" className={dueF ? 'set' : ''}>
-          <option value="">마감 전체</option>
-          <option value="late">마감 지남</option>
-          <option value="today">오늘 마감</option>
-          <option value="week">이번 주 마감</option>
-          <option value="none">마감 없음</option>
-        </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="정렬">
-          <option value="due">마감 빠른 순</option>
-          <option value="priority">중요도 순</option>
-          <option value="updated">최근 바뀐 순</option>
-          <option value="created">최근 만든 순</option>
-        </select>
-        {filtered && (
-          <button type="button" className="link small" onClick={reset}>
-            필터 지우기
+        <div className="seg view-seg" role="radiogroup" aria-label="보기">
+          <button type="button" role="radio" aria-checked={view === 'board'} aria-label="보드" title="보드" className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
+            <Icon name="board" size={16} /> <span>보드</span>
           </button>
-        )}
+          <button type="button" role="radio" aria-checked={view === 'list'} aria-label="목록" title="목록" className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
+            <Icon name="list" size={16} /> <span>목록</span>
+          </button>
+        </div>
       </div>
 
-      <div className="period-bar">
-        <label className="period-pick">
-          <Icon name="calendar" size={16} />
-          <span>조회 기간</span>
-          <select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="조회 기간">
-            <option value="30">최근 30일</option>
-            <option value="90">최근 3개월</option>
-            <option value="180">최근 6개월</option>
-            <option value="365">최근 1년</option>
-            <option value="all">전체</option>
-            <option value="custom">직접 지정</option>
-          </select>
-        </label>
-        {period === 'custom' && (
-          <span className="period-range">
-            <input type="date" value={range.from} max={range.to} onChange={(e) => setRange({ ...range, from: e.target.value })} aria-label="시작일" />
-            <span className="muted">~</span>
-            <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label="종료일" />
-          </span>
-        )}
-        <small className="muted period-note">마지막으로 바뀐 날 기준</small>
-        {view === 'list' && (
-          <label className="check-line push">
-            <input type="checkbox" checked={hideDone === '1'} onChange={(e) => setHideDone(e.target.checked ? '1' : '0')} />
-            완료 숨기기
+      {moreFilters && (
+        <div className="filter-panel" id="task-filters">
+          <label className="field">
+            <span>담당자</span>
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+              <option value="">전체</option>
+              <option value={me.id}>나</option>
+              <option value="none">담당자 없음</option>
+              {people
+                .filter((p) => p.id !== me.id)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {displayName(p)}
+                    {p.department ? ` (${p.department})` : ''}
+                  </option>
+                ))}
+            </select>
           </label>
+          <label className="field">
+            <span>중요도</span>
+            <select value={prio} onChange={(e) => setPrio(e.target.value as '' | Priority)}>
+              <option value="">전체</option>
+              {(Object.keys(PRIORITY_LABEL) as Priority[]).map((p) => (
+                <option key={p} value={p}>
+                  {PRIORITY_LABEL[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>마감</span>
+            <select value={dueF} onChange={(e) => setDueF(e.target.value as DueF)}>
+              <option value="">전체</option>
+              <option value="late">마감 지남</option>
+              <option value="today">오늘 마감</option>
+              <option value="week">이번 주 마감</option>
+              <option value="none">마감 없음</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>정렬</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
+                <option key={k} value={k}>
+                  {SORT_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field" title="등록·진행·완료 등 마지막으로 바뀐 날 기준">
+            <span>조회 기간 (마지막 변경일)</span>
+            <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+              {Object.entries(PERIOD_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          {period === 'custom' && (
+            <div className="field">
+              <span>기간</span>
+              <span className="period-range">
+                <input type="date" value={range.from} max={range.to} onChange={(e) => setRange({ ...range, from: e.target.value })} aria-label="시작일" />
+                <span className="muted">~</span>
+                <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label="종료일" />
+              </span>
+            </div>
+          )}
+          {view === 'list' && (
+            <label className="check-line">
+              <input type="checkbox" checked={hideDone === '1'} onChange={(e) => setHideDone(e.target.checked ? '1' : '0')} />
+              완료 숨기기
+            </label>
+          )}
+        </div>
+      )}
+
+      {/* 결과 줄: 건수 · 정렬 · 걸린 조건 */}
+      <div className="result-bar">
+        <span className="muted small">
+          <b className="res-n">{view === 'list' ? listRows.length : shown.length}</b>건 · {SORT_LABEL[sort]}
+        </span>
+        {active.map((a) => (
+          <button key={a.key} type="button" className="chip active-chip" onClick={a.clear} aria-label={a.label + ' 조건 지우기'}>
+            {a.label} <Icon name="close" size={12} />
+          </button>
+        ))}
+        {(active.length > 0 || q.trim()) && (
+          <button
+            type="button"
+            className="link small"
+            onClick={() => {
+              reset();
+              setPeriod('30');
+              setHideDone('0');
+            }}
+          >
+            모두 지우기
+          </button>
         )}
-        <small className="muted push-if-board">{shown.length}건</small>
       </div>
 
       {!tasks ? (
