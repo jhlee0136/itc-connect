@@ -13,6 +13,7 @@ const PATHS: Record<string, string> = {
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   plus: 'M12 5v14M5 12h14',
   back: 'M15 5l-7 7 7 7',
+  chevron: 'M9 6l6 6-6 6',
   close: 'M6 6l12 12M18 6L6 18',
   send: 'M4 12l16-8-6 16-3-7z',
   clip: 'M16 8l-7 7a2 2 0 01-3-3l8-8a4 4 0 016 6l-8 8a6 6 0 01-9-9l7-7',

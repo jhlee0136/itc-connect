@@ -5,7 +5,7 @@ import { go } from '../router';
 import type { Priority, TaskStatus } from '../types';
 import { Avatar, Empty, Icon, Spinner } from '../ui';
 import { ProjectTag, projectOf, useProjects } from '../components/TaskProjects';
-import { canSeeDashboard, displayName, PRIORITY_LABEL, STATUS_LABEL } from '../util';
+import { canSeeDashboard, displayName, dueInfo, PRIORITY_LABEL, STATUS_LABEL } from '../util';
 
 type Totals = {
   open: number;
@@ -20,7 +20,19 @@ type Totals = {
   done_late: number;
   avg_days: number | null;
 };
-type PersonRow = { id: string; open: number; doing: number; review: number; late: number; due_week: number; done: number };
+type PersonTask = { id: string; title: string; status: TaskStatus; priority: Priority; project_id: string | null; due_at: string | null; late: boolean; can_open: boolean };
+type DoneTask = { id: string; title: string; project_id: string | null; completed_at: string; can_open: boolean };
+type PersonRow = {
+  id: string;
+  open: number;
+  doing: number;
+  review: number;
+  late: number;
+  due_week: number;
+  done: number;
+  tasks?: PersonTask[];
+  done_tasks?: DoneTask[];
+};
 type ProjRow = { project_id: string | null; open: number; late: number; done: number };
 type Week = { week: string; created: number; done: number };
 type LateTask = { id: string; title: string; assignee_id: string | null; due_at: string; priority: Priority; project_id: string | null; status: TaskStatus; can_open: boolean };
@@ -41,6 +53,9 @@ const PERIODS: [number, string][] = [
   [90, '90일'],
 ];
 const daysLate = (iso: string) => Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));
+/** 높은 직책이 위로: 처장 → 부처장 → 센터장 → 팀장 → 나머지 */
+const TITLE_RANK: Record<string, number> = { 처장: 0, 부처장: 1, 센터장: 2, 팀장: 3 };
+const rankOf = (t: string | null | undefined) => TITLE_RANK[t ?? ''] ?? 9;
 
 /** 팀장 이상(자기 부서)·관리자(전체·부서별)가 보는 업무 현황 */
 export default function DashboardPage() {
@@ -137,15 +152,27 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
   const t = d.totals;
   const onTime = t.done ? Math.round(((t.done - t.done_late) / t.done) * 100) : null;
 
-  // 일이 많은 사람부터. 업무가 하나도 없는 사람은 맨 아래
+  // 팀장 이상 직책이 맨 위, 그 아래는 이름 순
   const people = useMemo(
     () =>
       [...d.people].sort(
-        (a, b) => b.open - a.open || b.late - a.late || displayName(person(a.id)).localeCompare(displayName(person(b.id)), 'ko'),
+        (a, b) =>
+          rankOf(person(a.id)?.title) - rankOf(person(b.id)?.title) ||
+          displayName(person(a.id)).localeCompare(displayName(person(b.id)), 'ko'),
       ),
     [d.people, person],
   );
   const maxOpen = Math.max(1, ...people.map((p) => p.open));
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const hasWork = people.filter((r) => r.open || r.done);
+  const allOpen = hasWork.length > 0 && hasWork.every((r) => open.has(r.id));
+  const toggle = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   return (
     <>
@@ -161,7 +188,14 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
       <section className="dash-card">
         <header className="dash-card-head">
           <h2>담당자별 업무량</h2>
-          <Legend />
+          <span className="row dash-head-tools">
+            <Legend />
+            {hasWork.length > 0 && (
+              <button type="button" className="link small" onClick={() => setOpen(allOpen ? new Set() : new Set(hasWork.map((r) => r.id)))}>
+                {allOpen ? '모두 접기' : '모두 펼치기'}
+              </button>
+            )}
+          </span>
         </header>
         {people.length === 0 ? (
           <p className="muted">이 범위에 사람이 없어요.</p>
@@ -177,30 +211,45 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
             {people.map((r) => {
               const p = person(r.id);
               const todo = r.open - r.doing - r.review;
+              const busy = r.open > 0 || r.done > 0;
+              const isOpen = open.has(r.id);
               return (
-                <div key={r.id} className="lt-row" role="row">
-                  <span role="cell" className="lt-person min0">
-                    <Avatar p={p} size={26} />
-                    <span className="min0">
-                      <strong className="ellipsis">{displayName(p)}</strong>
-                      {p?.title && <small className="muted">{p.title}</small>}
+                <div key={r.id} className={'lt-item' + (isOpen ? ' open' : '')} role="rowgroup">
+                  <div className="lt-row" role="row">
+                    <span role="cell" className="lt-person min0">
+                      <button
+                        type="button"
+                        className="lt-toggle min0"
+                        onClick={() => busy && toggle(r.id)}
+                        aria-expanded={busy ? isOpen : undefined}
+                        disabled={!busy}
+                        title={busy ? (isOpen ? '업무 접기' : '어떤 업무인지 보기') : '맡은 업무 없음'}
+                      >
+                        <Icon name="chevron" size={14} className="lt-chev" />
+                        <Avatar p={p} size={26} />
+                        <span className="min0">
+                          <strong className="ellipsis">{displayName(p)}</strong>
+                          {p?.title && <small className="muted">{p.title}</small>}
+                        </span>
+                      </button>
                     </span>
-                  </span>
-                  <span role="cell" className="lt-bar">
-                    <StackBar doing={r.doing} review={r.review} todo={todo} max={maxOpen} who={displayName(p)} />
-                    <b>{r.open}</b>
-                  </span>
-                  <span role="cell" className={r.late ? 'late-num' : 'muted'}>
-                    {r.late ? (
-                      <>
-                        <Icon name="clock" size={13} /> {r.late}
-                      </>
-                    ) : (
-                      0
-                    )}
-                  </span>
-                  <span role="cell">{r.due_week}</span>
-                  <span role="cell">{r.done}</span>
+                    <span role="cell" className="lt-bar">
+                      <StackBar doing={r.doing} review={r.review} todo={todo} max={maxOpen} who={displayName(p)} />
+                      <b>{r.open}</b>
+                    </span>
+                    <span role="cell" className={r.late ? 'late-num' : 'muted'}>
+                      {r.late ? (
+                        <>
+                          <Icon name="clock" size={13} /> {r.late}
+                        </>
+                      ) : (
+                        0
+                      )}
+                    </span>
+                    <span role="cell">{r.due_week}</span>
+                    <span role="cell">{r.done}</span>
+                  </div>
+                  {busy && <WorkSummary r={r} days={days} expanded={isOpen} onToggle={() => toggle(r.id)} />}
                 </div>
               );
             })}
@@ -313,6 +362,118 @@ function DashBody({ d, days }: { d: Dash; days: number }) {
   );
 }
 
+/** 한 사람이 무슨 일을 하는지: 접혀 있을 땐 분류별 건수와 대표 업무 한 줄, 펼치면 업무 목록 */
+function WorkSummary({ r, days, expanded, onToggle }: { r: PersonRow; days: number; expanded: boolean; onToggle: () => void }) {
+  const projects = useProjects();
+  const tasks = r.tasks ?? [];
+  const done = r.done_tasks ?? [];
+
+  // 진행 중 업무를 분류별로 묶어 많은 순
+  const groups = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of tasks) m.set(x.project_id ?? '', (m.get(x.project_id ?? '') ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [tasks]);
+
+  if (!expanded) {
+    const first = tasks[0];
+    return (
+      <button type="button" className="lt-sum" onClick={onToggle} aria-label="업무 펼치기">
+        {groups.length > 0 ? (
+          <span className="lt-groups">
+            {groups.slice(0, 4).map(([pid, n]) => {
+              const pr = projectOf(projects, pid || null);
+              return (
+                <span key={pid || 'none'} className="lt-group">
+                  {pr ? <ProjectTag p={pr} small /> : <span className="muted">분류 없음</span>}
+                  <b>{n}</b>
+                </span>
+              );
+            })}
+            {groups.length > 4 && <span className="muted">외 {groups.length - 4}개 분류</span>}
+          </span>
+        ) : (
+          <span className="muted">진행 중인 업무 없음</span>
+        )}
+        <span className="lt-first min0">
+          {first ? (
+            <>
+              <span className="ellipsis">{first.title}</span>
+              {r.open > 1 && <span className="muted lt-rest">외 {r.open - 1}건</span>}
+            </>
+          ) : (
+            done.length > 0 && <span className="muted ellipsis">최근 완료 · {done[0].title}</span>
+          )}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="lt-detail">
+      {tasks.length > 0 && (
+        <ul className="lt-tasks" aria-label="진행 중 업무">
+          {tasks.map((x) => {
+            const pr = projectOf(projects, x.project_id);
+            const due = dueInfo(x.due_at, false);
+            const body = (
+              <>
+                <span className={'lt-st st-' + x.status}>{STATUS_LABEL[x.status]}</span>
+                <span className="grow min0 late-title">
+                  {pr && <ProjectTag p={pr} small />}
+                  <span className="ellipsis">{x.title}</span>
+                </span>
+                {(x.priority === 'high' || x.priority === 'urgent') && <span className={'tag p-' + x.priority}>{PRIORITY_LABEL[x.priority]}</span>}
+                <small className={'lt-due' + (x.late ? ' late-num' : due?.tone === 'soon' ? ' soon' : ' muted')}>
+                  {x.late && x.due_at ? `${daysLate(x.due_at)}일 지남` : due ? due.text : '기한 없음'}
+                </small>
+              </>
+            );
+            return (
+              <li key={x.id}>
+                {x.can_open ? (
+                  <a href={'#/task/' + x.id} className="lt-task">
+                    {body}
+                  </a>
+                ) : (
+                  <div className="lt-task locked" title="요청자·담당자·참조자만 열어 볼 수 있어요">
+                    {body}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+          {r.open > tasks.length && <li className="muted small lt-more">외 {r.open - tasks.length}건 더 있어요</li>}
+        </ul>
+      )}
+      {done.length > 0 && (
+        <div className="lt-done">
+          <small className="muted">최근 {days}일 완료</small>
+          <ul>
+            {done.map((x) => {
+              const pr = projectOf(projects, x.project_id);
+              return (
+                <li key={x.id}>
+                  <Icon name="check" size={13} />
+                  {pr && <ProjectTag p={pr} small />}
+                  {x.can_open ? (
+                    <a href={'#/task/' + x.id} className="ellipsis">
+                      {x.title}
+                    </a>
+                  ) : (
+                    <span className="ellipsis">{x.title}</span>
+                  )}
+                </li>
+              );
+            })}
+            {r.done > done.length && <li className="muted small">외 {r.done - done.length}건</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Kpi({ label, value, sub, tone }: { label: string; value: number | string; sub?: string; tone?: 'late' | 'soon' }) {
   return (
     <div className={'kpi' + (tone ? ' ' + tone : '')}>
@@ -336,7 +497,7 @@ function StackBar({ doing, review, todo, max, who }: { doing: number; review: nu
   const seg = (n: number, cls: string, label: string) =>
     n > 0 && <i className={'seg-fill ' + cls} style={{ flexGrow: n }} title={`${who} · ${label} ${n}건`} aria-label={`${label} ${n}건`} />;
   const total = doing + review + todo;
-  if (!total) return <span className="stack-bar empty" aria-label="진행 중 업무 없음" />;
+  if (!total) return <span className="stack-bar stack-none" aria-label="진행 중 업무 없음" />;
   return (
     <span className="stack-bar" style={{ width: `${Math.max(8, (total / max) * 100)}%` }}>
       {seg(doing, 's1', '진행 중')}
